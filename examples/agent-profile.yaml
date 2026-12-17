@@ -1,25 +1,78 @@
 # Optional per-repository customization for the BugFence Agent Plugin.
-# Copy to `.bugfence/agent-profile.yaml` in your project root.
-# Never store API keys, MCP credentials, or `#bugfence_review=` tokens in this file.
+# Copy to `.bugfence/agent-profile.yaml` in your project root (survives plugin updates).
+# SECURITY: Never store API keys, scoped MCP credentials, passwords, webhook URLs,
+# or `#bugfence_review=` access codes in this file.
 
-# Hosts that autonomous UAT browser runs are permitted to test (localhost/staging/preview are allowed by default).
+# ---------------------------------------------------------------------------
+# 1. Autonomous UAT & Staging Host Safety (read by hooks/uat-host-guard.mjs)
+# ---------------------------------------------------------------------------
+# Localhost and *.staging.* / *.preview.* / *.dev.* / *.qa.* / *.sandbox.* / *.test.*
+# are allowed by default. List any extra approved staging or QA hosts below
+# (supports either YAML block list or inline `[...]` array syntax).
+# Note: BugFence server site URLs require https:// except localhost / 127.0.0.1 / *.localhost.
 allowedUatHosts:
   - http://localhost:5173
   - https://staging.example.com
 
-# Default device label matching your UAT round device matrix (omit or leave empty if rounds have no devices).
+# Default environment for draft rounds and triage (explicitly set so rounds do not default to production).
+defaultEnvironment: staging
+
+# Default device label matching your UAT round device matrix
+# (omit or leave blank if your rounds do not configure a device matrix).
 defaultDevice: Chrome Desktop
 
-# Command used by bugfence-fixloop to run baselined reproduction tests.
-testCommand: npx playwright test
+# Concrete non-wildcard routes for `create_draft_round.pages` and landing-page targeting.
+# Listing concrete pages avoids opening bare `/` where HTTP redirects can drop review context.
+trackedPages:
+  - /login
+  - /dashboard
+  - /checkout
+defaultLandingPath: /login
 
-# Additional CSS selectors to verify under Privacy Shield client-side masking during UAT checks.
+# Optional structured defaults when drafting new UAT rounds via `create_draft_round`.
+uatDefaults:
+  baseUrl: http://localhost:5173
+  environment: staging
+  kind: uat # uat | test_cycle | beta | preview
+  pages:
+    - /login
+    - /dashboard
+    - /checkout
+  devices:
+    - Chrome Desktop
+    - Safari Mobile
+
+# Additional CSS selectors verified under client-side Privacy Shield masking during UAT.
 privacySelectors:
   - "[data-bugfence-mask]"
   - "[data-bugfence-block]"
   - "input[type='password']"
 
-# Optional prioritization focus for bugfence-product-feedback and bugfence-release-readiness.
+# ---------------------------------------------------------------------------
+# 2. Fix-Loop & Regression Verification (`bugfence-fixloop`)
+# ---------------------------------------------------------------------------
+# Command used to run baselined Playwright reproduction tests locally.
+testCommand: npx playwright test
+
+verificationDefaults:
+  environment: staging
+  runs: 3 # Repeated runs (1-20) for flake detection in `report_verification`
+
+# ---------------------------------------------------------------------------
+# 3. Agency & Client Reporting (`bugfence-client-brief`)
+# ---------------------------------------------------------------------------
+clientReporting:
+  audience: stakeholder # executive | stakeholder | technical_client
+  tone: plain_language # concise | formal | plain_language
+  maxSummaryChars: 1500 # Matches server limit for `draft_round_summary` (open rounds only)
+  includeKnownIssues: true
+  includePageCoverage: true
+  audienceNotes: Keep copy non-technical, exclude internal stack traces and repo paths.
+  brandSignOffName: Delivery Team # Non-PII team signature only (no personal emails)
+
+# ---------------------------------------------------------------------------
+# 4. Product Feedback & Release Readiness (`bugfence-product-feedback`, `bugfence-release-readiness`)
+# ---------------------------------------------------------------------------
 feedbackFocus:
   priorityAreas:
     - checkout
@@ -27,3 +80,31 @@ feedbackFocus:
   releaseBlockers:
     - critical
     - high
+  impactWindowDays: 30 # 7 | 30 | 90
+
+# ---------------------------------------------------------------------------
+# 5. Tracker & Channel Handoff Defaults (`bugfence-tracker-handoff`, `bugfence-intake-setup`)
+# ---------------------------------------------------------------------------
+tracker:
+  defaultTarget: github # github | jira | linear | generic
+  defaultChannelFormat: slack # slack | teams | markdown
+  escalationSeverities:
+    - critical
+    - high
+  projectKeyPrefix: APP # Non-secret label only (never tokens or webhook URLs)
+
+# ---------------------------------------------------------------------------
+# 6. Monorepo Service Ownership (`bugfence-monorepo-triage`)
+# ---------------------------------------------------------------------------
+monorepo:
+  defaultEnvironment: production
+  defaultEnvironments:
+    - production
+    - staging
+  services:
+    - slug: web-app
+      pathPrefix: apps/web
+      testCommand: npm --workspace apps/web test
+    - slug: checkout-api
+      pathPrefix: services/checkout
+      testCommand: npm --workspace services/checkout test

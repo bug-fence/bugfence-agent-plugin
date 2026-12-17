@@ -9,7 +9,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-const GUARDED_TOOL = /(?:create_draft_round|(?:^|[_.:/-])(?:navigate|goto|open_page|new_page|browser_navigate))$/i;
+const GUARDED_TOOL = /(?:create_draft_round|add_checklist_item|(?:^|[_.:/-])(?:navigate|goto|open_page|new_page|open_url|browser_navigate))$/i;
 const SAFE_HOST_PATTERN = /^(?:localhost|127\.\d+\.\d+\.\d+|\[?::1\]?|0\.0\.0\.0|[^.]+\.local|[^.]+\.localhost|(?:[^.]+\.)*(?:staging|stage|preview|dev|qa|sandbox|test)\.[^.]+(?:\.[^.]+)*|demo\.bug-fence\.com|docs\.bug-fence\.com)$/i;
 
 function parseHostEntry(raw) {
@@ -38,7 +38,16 @@ function loadAllowlist(cwd) {
       const lines = fs.readFileSync(profilePath, 'utf8').split(/\r?\n/);
       let inHosts = false;
       for (const line of lines) {
-        if (/^\s*allowedUatHosts\s*:\s*$/.test(line)) {
+        const inlineMatch = /^\s*allowedUatHosts\s*:\s*\[([^\]]*)\]/.exec(line);
+        if (inlineMatch) {
+          for (const rawItem of inlineMatch[1].split(',')) {
+            const host = parseHostEntry(rawItem.split('#')[0]);
+            if (host) hosts.add(host);
+          }
+          inHosts = false;
+          continue;
+        }
+        if (/^\s*allowedUatHosts\s*:\s*(?:#.*)?$/.test(line)) {
           inHosts = true;
           continue;
         }

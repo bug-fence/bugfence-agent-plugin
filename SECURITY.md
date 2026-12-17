@@ -36,9 +36,9 @@ This plugin is designed to operate with **zero embedded secrets** in its manifes
 
 - **Never commit, paste, or log credentials** in source code, plugin manifests, `.bugfence/agent-profile.yaml`, issue notes, prompts, or URL query strings — including:
   - Scoped MCP credentials (`sk_ci_*`)
-  - Project secret keys (`sk_live_*`) or restricted publishable keys (`pk_live_*`)
+  - Project secret keys (`sk_live_*`); publishable project keys (`pk_live_*`) are client-safe browser SDK keys for report ingestion only and must never be placed in `BUGFENCE_SECRET_KEY`
   - Server encryption or administrative keys (`BUGFENCE_MASTER_KEY`, `BUGFENCE_ADMIN_KEY`, `BUGFENCE_SECRET_KEY`, `BUGFENCE_SESSION_SECRET`)
-  - Session, SCIM, extension, or personal MCP tokens (`bf_sess_*`, `bfscim_*`, `bf_ext_*`, `bf_admin_*`, `bf_mcp_*`)
+  - Session, SCIM, extension, or personal MCP OAuth access/refresh tokens (`bf_sess_*`, `bfscim_*`, `bf_ext_*`, `bf_admin_*`, `bf_mcp_*`, `bf_mcpr_*`)
   - Agent QA round access codes (`bugfence_review`)
 - **Least privilege by default:** Mint a dedicated project-scoped MCP credential (`mcp:read`) with only the product toolsets you need, or connect over BugFence-native Remote OAuth 2.1 + PKCE so no static key is stored on disk. Full-access project keys and admin keys are rejected by the MCP boundary before API calls execute.
 - **Read-only by default:** Advisory write tools remain disabled unless `BUGFENCE_MCP_ENABLE_WRITE=true` is explicitly enabled alongside write scope. Humans always retain exclusive authority over UAT sign-off, round open/close, fix draft approvals, pull requests, external tracker pushes, and Agent QA token issuance or revocation.

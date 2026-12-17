@@ -7,7 +7,7 @@
  */
 
 const SECRET_PREFIX = `${'s'}k_`;
-const BROWSER_NAV_TOOL = /(?:^|[_.:/-])(?:navigate|goto|open_page|new_page|open_url|browser_navigate)$/i;
+const BROWSER_NAV_TOOL = /(?:^|[_.:/-])(?:navigate|goto|open_page|new_page|open_url|browser_navigate|open_browser_url|navigate_browser|browser_subagent)$/i;
 
 const ALWAYS_BLOCK_RULES = [
   {
@@ -19,8 +19,8 @@ const ALWAYS_BLOCK_RULES = [
     pattern: /\bbfscim_[A-Za-z0-9_-]{8,}/
   },
   {
-    label: 'BugFence session or extension token',
-    pattern: /\bbf_(?:sess|ext|extr|extc|admin|mcp)_[A-Za-z0-9._-]{8,}/
+    label: 'BugFence session, extension, or MCP OAuth token',
+    pattern: /\bbf_(?:sess|ext|extr|extc|admin|mcp|mcpr)_[A-Za-z0-9._-]{8,}/
   },
   {
     label: 'BugFence fresh verification grant',

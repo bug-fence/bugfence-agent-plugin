@@ -5,7 +5,8 @@
       "args": ["${PLUGIN_ROOT}/dist/mcp-server.js"],
       "env": {
         "BUGFENCE_SERVER_URL": "${BUGFENCE_SERVER_URL}",
-        "BUGFENCE_SECRET_KEY": "${BUGFENCE_SECRET_KEY}"
+        "BUGFENCE_SECRET_KEY": "${BUGFENCE_SECRET_KEY}",
+        "BUGFENCE_MCP_ENABLE_WRITE": "${BUGFENCE_MCP_ENABLE_WRITE}"
       },
       "variables": [
         {
@@ -17,6 +18,13 @@
           "name": "BUGFENCE_SECRET_KEY",
           "title": "Scoped MCP Credential",
           "description": "Project-scoped MCP key from BugFence Settings -> AI agents (MCP). Grants read-only access by default; never use full-access or admin keys."
+        },
+        {
+          "name": "BUGFENCE_MCP_ENABLE_WRITE",
+          "title": "Enable Advisory Writes (Optional)",
+          "description": "Set to true to enable draft, note, and advisory write tools when your credential also grants mcp:write (default: false — read-only).",
+          "default": "false",
+          "required": false
         }
       ]
     }
