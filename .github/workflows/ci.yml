@@ -1,0 +1,183 @@
+name: Validate BugFence Agent Plugin
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    name: Manifests, Hooks & Security Scan
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Syntax check hook scripts
+        run: |
+          for f in hooks/*.mjs; do
+            echo "Checking $f"
+            node --check "$f"
+          done
+
+      - name: Validate JSON manifests & governance files
+        run: |
+          node -e '
+            const fs = require("node:fs");
+            const path = require("node:path");
+
+            const required = [
+              "LICENSE",
+              "SECURITY.md",
+              ".gitignore",
+              ".github/workflows/ci.yml",
+              "README.md",
+              "plugin.json",
+              "mcp_config.json",
+              "hooks.json",
+              "rules/AGENTS.md",
+              "hooks/secret-guard.mjs",
+              "hooks/uat-host-guard.mjs",
+              "dist/mcp-server.js"
+            ];
+            for (const rel of required) {
+              if (!fs.existsSync(rel)) throw new Error("Missing required file: " + rel);
+            }
+
+            const jsonFiles = [];
+            (function walk(dir) {
+              for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+                if (entry.name === ".git" || entry.name === "node_modules") continue;
+                const full = path.join(dir, entry.name);
+                if (entry.isDirectory()) walk(full);
+                else if (entry.isFile() && entry.name.endsWith(".json")) jsonFiles.push(full);
+              }
+            })(".");
+
+            if (jsonFiles.length === 0) throw new Error("No JSON manifests found");
+            for (const file of jsonFiles.sort()) {
+              JSON.parse(fs.readFileSync(file, "utf8"));
+              console.log("Valid JSON:", file);
+            }
+
+            const root = JSON.parse(fs.readFileSync("plugin.json", "utf8"));
+            const versions = [
+              ["plugin.json", root.version],
+              [".claude-plugin/plugin.json", JSON.parse(fs.readFileSync(".claude-plugin/plugin.json", "utf8")).version],
+              [".claude-plugin/marketplace.json", JSON.parse(fs.readFileSync(".claude-plugin/marketplace.json", "utf8")).plugins[0].version],
+              [".codex-plugin/plugin.json", JSON.parse(fs.readFileSync(".codex-plugin/plugin.json", "utf8")).version],
+              [".agents/plugins/marketplace.json", JSON.parse(fs.readFileSync(".agents/plugins/marketplace.json", "utf8")).plugins[0].version],
+              ["gemini-extension.json", JSON.parse(fs.readFileSync("gemini-extension.json", "utf8")).version],
+              ["server.json", JSON.parse(fs.readFileSync("server.json", "utf8")).version]
+            ];
+            for (const [label, ver] of versions) {
+              if (ver !== root.version) throw new Error("Version mismatch in " + label + ": " + ver + " !== " + root.version);
+            }
+            console.log("All", jsonFiles.length, "JSON manifests valid and aligned at v" + root.version);
+          '
+
+      - name: Scan for secrets, personal paths, and private files
+        run: |
+          node -e '
+            const fs = require("node:fs");
+            const path = require("node:path");
+
+            const sk = ["s", "k_"].join("");
+            const pk = ["p", "k_"].join("");
+            const ghp = ["gh", "p_"].join("");
+            const ghPat = ["github", "_pat_"].join("");
+            const pemHeader = ["-----BEGIN ", "(?:[A-Z0-9]+ )*PRIVATE KEY(?: BLOCK)?-----"].join("");
+            const homePath = new RegExp("[A-Za-z]:\\\\" + "Users\\\\|/" + "Users/|/" + "home/", "i");
+
+            const rules = [
+              ["scoped or secret key", new RegExp("\\b" + sk + "(?:ci|live|test)_[A-Za-z0-9_-]{8,}")],
+              ["publishable live key", new RegExp("\\b" + pk + "(?:live|test)_[A-Za-z0-9_-]{8,}")],
+              ["GitHub PAT", new RegExp("\\b" + ghp + "[A-Za-z0-9]{8,}")],
+              ["GitHub fine-grained PAT", new RegExp("\\b" + ghPat + "[A-Za-z0-9_]{8,}")],
+              ["PEM private key", new RegExp(pemHeader)],
+              ["BugFence server key assignment", /\bBUGFENCE_(?:MASTER|ADMIN|SECRET|SESSION)_KEY\s*[:=]\s*["'\'']?(?!<|\$\{)[A-Za-z0-9._-]{12,}/],
+              ["BugFence token", /\b(?:bfscim|bf_sess|bf_ext|bf_extr|bf_admin|bf_mcp)_[A-Za-z0-9._-]{8,}/],
+              ["hardcoded home path", homePath],
+              ["private monorepo path", /(?:^|[\s"'\''`(\[])(?:packages\/(?:server|dashboard)\/|openspec\/)/]
+            ];
+
+            const findings = [];
+            let scanned = 0;
+            (function walk(dir) {
+              for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+                if (entry.name === ".git" || entry.name === "node_modules") continue;
+                const full = path.join(dir, entry.name);
+                const rel = path.relative(".", full).replace(/\\/g, "/");
+                if (entry.isDirectory()) {
+                  walk(full);
+                  continue;
+                }
+                if (/^\.env(?:\.|$)/i.test(entry.name) || /\.(?:pem|key|map)$/i.test(entry.name)) {
+                  findings.push(rel + ": forbidden file type");
+                  continue;
+                }
+                scanned += 1;
+                const content = fs.readFileSync(full, "utf8");
+                for (const [label, pattern] of rules) {
+                  if (pattern.test(content)) findings.push(rel + ": matched " + label);
+                }
+              }
+            })(".");
+
+            if (findings.length > 0) {
+              console.error("Security scan failed:\n" + findings.map(f => " - " + f).join("\n"));
+              process.exit(1);
+            }
+            console.log("Security scan passed across", scanned, "files.");
+          '
+
+      - name: Smoke test hook scripts
+        run: |
+          node -e '
+            const assert = require("node:assert/strict");
+            const { spawnSync } = require("node:child_process");
+
+            function runHook(script, payload, env) {
+              const res = spawnSync(process.execPath, [script], {
+                input: payload,
+                encoding: "utf8",
+                timeout: 5000,
+                env: { ...process.env, ...env }
+              });
+              assert.equal(res.status, 0, script + " exited with " + res.status + ": " + res.stderr);
+              return JSON.parse(res.stdout.trim() || "{}");
+            }
+
+            const fakeKey = ["s", "k", "_ci_0123456789abcdef_smoke"].join("");
+            assert.deepEqual(
+              runHook("hooks/secret-guard.mjs", JSON.stringify({ hookEventName: "PreToolUse", toolCall: { name: "bugfence_status", args: {} } })),
+              {}
+            );
+            assert.equal(
+              runHook("hooks/secret-guard.mjs", JSON.stringify({ hookEventName: "PreToolUse", toolCall: { name: "run_command", args: { cmd: "Bearer " + fakeKey } } })).decision,
+              "deny"
+            );
+            assert.deepEqual(runHook("hooks/secret-guard.mjs", "{not-json"), {});
+
+            assert.deepEqual(
+              runHook("hooks/uat-host-guard.mjs", JSON.stringify({ hookEventName: "PreToolUse", toolCall: { name: "create_draft_round", args: { scope: { baseUrl: "http://localhost:5173" } } } })),
+              {}
+            );
+            assert.equal(
+              runHook("hooks/uat-host-guard.mjs", JSON.stringify({ hookEventName: "PreToolUse", toolCall: { name: "create_draft_round", args: { scope: { baseUrl: "https://app.example-prod.com" } } } })).decision,
+              "deny"
+            );
+            assert.deepEqual(
+              runHook("hooks/uat-host-guard.mjs", JSON.stringify({ hookEventName: "PreToolUse", toolCall: { name: "create_draft_round", args: { scope: { baseUrl: "https://app.example-prod.com" } } } }), { BUGFENCE_ALLOWED_UAT_HOSTS: "https://app.example-prod.com" }),
+              {}
+            );
+            console.log("Hook smoke checks passed.");
+          '

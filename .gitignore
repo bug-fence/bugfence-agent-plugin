@@ -1,0 +1,12 @@
+# Environment & secret material
+.env*
+*.pem
+*.key
+
+# Dependencies & logs
+node_modules/
+*.log
+
+# OS artifacts
+.DS_Store
+Thumbs.db

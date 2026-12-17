@@ -1,0 +1,24 @@
+{
+  "mcpServers": {
+    "mcp": {
+      "command": "node",
+      "args": ["${PLUGIN_ROOT}/dist/mcp-server.js"],
+      "env": {
+        "BUGFENCE_SERVER_URL": "${BUGFENCE_SERVER_URL}",
+        "BUGFENCE_SECRET_KEY": "${BUGFENCE_SECRET_KEY}"
+      },
+      "variables": [
+        {
+          "name": "BUGFENCE_SERVER_URL",
+          "title": "BugFence Server URL",
+          "description": "BugFence Cloud: https://api.bug-fence.com (or your Cloud workspace URL). Self-Hosted: https://bugs.your-company.com (or http://localhost:4000 for local dev)."
+        },
+        {
+          "name": "BUGFENCE_SECRET_KEY",
+          "title": "Scoped MCP Credential",
+          "description": "Project-scoped MCP key from BugFence Settings -> AI agents (MCP). Grants read-only access by default; never use full-access or admin keys."
+        }
+      ]
+    }
+  }
+}

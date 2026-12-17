@@ -1,0 +1,29 @@
+# Optional per-repository customization for the BugFence Agent Plugin.
+# Copy to `.bugfence/agent-profile.yaml` in your project root.
+# Never store API keys, MCP credentials, or `#bugfence_review=` tokens in this file.
+
+# Hosts that autonomous UAT browser runs are permitted to test (localhost/staging/preview are allowed by default).
+allowedUatHosts:
+  - http://localhost:5173
+  - https://staging.example.com
+
+# Default device label matching your UAT round device matrix (omit or leave empty if rounds have no devices).
+defaultDevice: Chrome Desktop
+
+# Command used by bugfence-fixloop to run baselined reproduction tests.
+testCommand: npx playwright test
+
+# Additional CSS selectors to verify under Privacy Shield client-side masking during UAT checks.
+privacySelectors:
+  - "[data-bugfence-mask]"
+  - "[data-bugfence-block]"
+  - "input[type='password']"
+
+# Optional prioritization focus for bugfence-product-feedback and bugfence-release-readiness.
+feedbackFocus:
+  priorityAreas:
+    - checkout
+    - authentication
+  releaseBlockers:
+    - critical
+    - high

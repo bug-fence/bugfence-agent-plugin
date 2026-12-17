@@ -1,0 +1,14 @@
+{
+  "mcpServers": {
+    "bugfence": {
+      "command": "node",
+      "args": ["${CLAUDE_PLUGIN_ROOT}/dist/mcp-server.js"],
+      "env": {
+        "BUGFENCE_SERVER_URL": "${BUGFENCE_SERVER_URL:-https://api.bug-fence.com}",
+        "BUGFENCE_SECRET_KEY": "${BUGFENCE_SECRET_KEY:-}",
+        "BUGFENCE_MCP_TOOLSETS": "${BUGFENCE_MCP_TOOLSETS:-issues,uat,problems,insights,fixloop,releases}",
+        "BUGFENCE_MCP_ENABLE_WRITE": "${BUGFENCE_MCP_ENABLE_WRITE:-false}"
+      }
+    }
+  }
+}

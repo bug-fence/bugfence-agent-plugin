@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "bugfence": {
+      "command": "node",
+      "args": ["./dist/mcp-server.js"],
+      "env": {
+        "BUGFENCE_SERVER_URL": "https://api.bug-fence.com",
+        "BUGFENCE_MCP_ENABLE_WRITE": "false"
+      }
+    }
+  }
+}

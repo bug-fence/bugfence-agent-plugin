@@ -1,0 +1,27 @@
+{
+  "name": "bugfence",
+  "version": "1.3.0",
+  "description": "Privacy-first visual feedback, governed UAT rounds, clubbed product insights, and baselined fix verification over BugFence MCP.",
+  "author": "BugFence <support@bug-fence.com>",
+  "license": "Apache-2.0",
+  "contextFileName": "rules/AGENTS.md",
+  "settings": [
+    {
+      "name": "BugFence Server URL",
+      "description": "BugFence Cloud (https://api.bug-fence.com), Self-Hosted HTTPS URL, or http://localhost:4000 for local development.",
+      "env": "BUGFENCE_SERVER_URL"
+    },
+    {
+      "name": "Scoped MCP Credential",
+      "description": "Project-scoped MCP key issued in BugFence Settings -> AI agents (MCP).",
+      "env": "BUGFENCE_SECRET_KEY",
+      "sensitive": true
+    }
+  ],
+  "mcpServers": {
+    "bugfence": {
+      "command": "node",
+      "args": ["${extensionPath}/dist/mcp-server.js"]
+    }
+  }
+}

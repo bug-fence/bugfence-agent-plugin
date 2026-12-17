@@ -1,0 +1,48 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "com.bug-fence/mcp",
+  "title": "BugFence MCP",
+  "description": "Privacy-first visual bug reporting, governed UAT rounds, clubbed product feedback insights, and baselined fix verification with zero-media telemetry fencing.",
+  "version": "1.3.0",
+  "repository": {
+    "url": "https://github.com/bug-fence/bugfence-agent-plugin",
+    "source": "github"
+  },
+  "websiteUrl": "https://docs.bug-fence.com/agent-plugins/",
+  "remotes": [
+    {
+      "type": "streamable-http",
+      "url": "https://mcp.bug-fence.com/mcp"
+    }
+  ],
+  "packages": [
+    {
+      "registryType": "npm",
+      "identifier": "@bugfence/mcp-server",
+      "version": "1.3.0",
+      "transport": {
+        "type": "stdio"
+      },
+      "environmentVariables": [
+        {
+          "name": "BUGFENCE_SERVER_URL",
+          "description": "BugFence Cloud (https://api.bug-fence.com), Self-Hosted HTTPS URL, or http://localhost:4000.",
+          "isRequired": true,
+          "isSecret": false
+        },
+        {
+          "name": "BUGFENCE_SECRET_KEY",
+          "description": "Project-scoped MCP key from BugFence Settings -> AI agents (MCP).",
+          "isRequired": true,
+          "isSecret": true
+        },
+        {
+          "name": "BUGFENCE_MCP_ENABLE_WRITE",
+          "description": "Optional: set to true to enable advisory draft and verification write tools.",
+          "isRequired": false,
+          "isSecret": false
+        }
+      ]
+    }
+  ]
+}

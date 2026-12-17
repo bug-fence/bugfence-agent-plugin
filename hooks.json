@@ -1,0 +1,30 @@
+{
+  "bugfence-secret-guard": {
+    "PreToolUse": [
+      {
+        "matcher": "*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node hooks/secret-guard.mjs",
+            "timeout": 5
+          }
+        ]
+      }
+    ]
+  },
+  "bugfence-uat-host-guard": {
+    "PreToolUse": [
+      {
+        "matcher": "(create_draft_round|navigate|goto|open_page|new_page)",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node hooks/uat-host-guard.mjs",
+            "timeout": 5
+          }
+        ]
+      }
+    ]
+  }
+}

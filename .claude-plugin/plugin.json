@@ -1,0 +1,14 @@
+{
+  "name": "bugfence",
+  "version": "1.3.0",
+  "description": "Privacy-first visual feedback, governed UAT rounds, clubbed product insights, and baselined fix verification for AI coding agents over BugFence MCP.",
+  "author": {
+    "name": "BugFence",
+    "url": "https://bug-fence.com"
+  },
+  "homepage": "https://docs.bug-fence.com/agent-plugins/",
+  "repository": "https://github.com/bug-fence/bugfence-agent-plugin",
+  "license": "Apache-2.0",
+  "mcpServers": "./.mcp.json",
+  "hooks": "./.claude-plugin/hooks/hooks.json"
+}
