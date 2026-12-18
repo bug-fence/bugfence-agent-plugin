@@ -3,25 +3,47 @@
 # SECURITY: Never store API keys, public/secret project keys, scoped MCP credentials,
 # passwords, webhook URLs, companion tokens, or `#bugfence_review=` access codes in this file.
 # Immutable safety rules in `rules/AGENTS.md` (telemetry fencing, Privacy Shield, host guard,
-# zero-secret rules, and human sign-off boundaries) can never be weakened by this file.
+# `.env` read protection, zero-secret rules, and human sign-off boundaries) can never be weakened.
 
 schemaVersion: 1
 
 # ---------------------------------------------------------------------------
-# 0. Project Metadata & Interactive Intake Preferences (`bugfence-project-setup`, all skills)
+# 0. Project Identity, Repo-Match Guard & Interaction Preferences (All Skills)
 # ---------------------------------------------------------------------------
 project:
+  repo: your-org/your-app # Optional non-secret owner/repo; skills warn early if workspace differs
+  expectedProjectName: "" # Optional BugFence project display name sanity check (e.g. "Web App Staging")
   framework: react-vite # react-vite | nextjs-app | nextjs-pages | vue | angular | sveltekit | vanilla | other
   packageManager: npm # npm | pnpm | yarn | bun
   sdkIntegrationPath: src/main.tsx
   ciProvider: github-actions # github-actions | gitlab-ci | circleci | none
 
 interaction:
-  mode: guided # guided (step-by-step pickers/checkboxes) | compact (single summary block)
+  mode: guided # guided (step-by-step pickers/checkboxes) | compact (single YAML confirmation card)
+  verbosity: concise # concise | detailed
+  showChangeReceipt: true # Always end runs with "What Changed & Where to Check"
   autoDiscoverWorkspaceRoutes: true # Read-only scan of local routes/dev port (never reads .env)
 
 # ---------------------------------------------------------------------------
-# 1. Connection Pulse & Read-Only Triage (`bugfence-overview`, `bugfence-triage`)
+# 1. Project Setup & Audit Defaults (`bugfence-project-setup`, `bugfence-setup-audit`)
+# ---------------------------------------------------------------------------
+projectSetup:
+  defaultTracks:
+    - sdk
+    - releases
+    - profile
+  productionOrigins: # Exact https:// origins for Dashboard Settings -> Keys -> Allowed origins (never auto-tested by UAT)
+    - https://app.example.com
+  sourceMapUrlPrefix: "~/assets"
+  deleteMapsAfterUpload: true
+
+setupAudit:
+  forbidWildcardOrigins: true
+  maxRequiredCustomFields: 2
+  expectedCaptureCeiling: replay # visual | browser | replay
+
+# ---------------------------------------------------------------------------
+# 2. Connection Pulse & Read-Only Triage (`bugfence-overview`, `bugfence-triage`)
 # ---------------------------------------------------------------------------
 overview:
   incidentWindow: 24h # 1h | 6h | 24h | 72h | 7d
@@ -30,6 +52,7 @@ overview:
     - uat
     - problems
     - fixloop
+    - releases
 
 triage:
   defaultStatus: unresolved # unresolved | resolved | ignored | all
@@ -39,12 +62,12 @@ triage:
   includeRelatedTraces: true # Automatically check trace-correlated sibling issues
 
 # ---------------------------------------------------------------------------
-# 2. UAT Planning, Reusable Checklists & Staging Browser QA (`bugfence-uat-plan`, `bugfence-uat-run`)
+# 3. UAT Planning, Reusable Checklists, Privacy Shield & Browser QA (`bugfence-uat-plan`, `bugfence-uat-run`)
 # ---------------------------------------------------------------------------
 # Localhost and *.staging.* / *.preview.* / *.dev.* / *.qa.* / *.sandbox.* / *.test.* (2-label parent domain)
 # are allowed by default (enforced by hooks/uat-host-guard.mjs).
 # Add extra approved staging or QA hosts below (YAML block list or inline `[...]` array).
-# Never use bare `*` or TLD-only wildcards (e.g. `*.com`), which are rejected by uat-host-guard.mjs.
+# Never use bare `*`, TLD wildcards (`*.com`), or 2-label shared PaaS wildcards (`*.vercel.app`).
 allowedUatHosts:
   - http://localhost:5173
   - https://staging.example.com
@@ -54,7 +77,7 @@ defaultEnvironment: staging
 
 # Default device label matching your UAT round device matrix
 # (omit or leave blank if your rounds do not configure a device matrix).
-defaultDevice: Chrome Desktop
+defaultDevice: Desktop (1600x900)
 
 # Concrete non-wildcard routes for `create_draft_round.pages` and landing-page targeting.
 # Listing concrete pages avoids opening bare `/` where HTTP redirects can drop review context.
@@ -74,8 +97,8 @@ uatDefaults:
     - /dashboard
     - /checkout
   devices:
-    - Chrome Desktop
-    - Safari Mobile
+    - Desktop (1600x900)
+    - Mobile (390x844)
 
 uatPlan:
   defaultExitCriteria:
@@ -84,14 +107,15 @@ uatPlan:
     signOffs: true
 
 # Optional reusable UAT checklist suites (loaded as selectable checkboxes in `bugfence-uat-plan`).
-# Teams can also place larger YAML suites under `.bugfence/checklists/<suite>.yaml`.
+# Teams can also place larger YAML suites under `.bugfence/checklists/<suite>.yaml`
+# (see `examples/checklists/smoke.yaml`).
 uatChecklists:
   smoke:
     - externalId: SMOKE-01
       title: Sign-in and initial dashboard render
       path: /login
       priority: critical
-      steps: "1. Open /login, sign in with dummy QA account, confirm redirect to /dashboard."
+      steps: "1. Open /login, sign in with synthetic QA account (qa@example.com), confirm redirect to /dashboard."
       expected: "Zero 5xx responses, zero console errors, dashboard mounts cleanly."
     - externalId: SMOKE-02
       title: Privacy Shield masking and Review Dock pin
@@ -100,6 +124,21 @@ uatChecklists:
       steps: "1. Verify masked inputs remain hidden. 2. Pin a test report via Review Dock."
       expected: "Masked regions stay redacted and pin metadata records clean route geometry."
 
+# Privacy Shield & synthetic test-data rules enforced across setup, audit, and browser QA.
+privacy:
+  maskInputs: true
+  maskEmails: true
+  maskCreditCards: true
+  sensitiveRoutes:
+    - /billing
+    - /account/security
+  sensitiveUrlParams:
+    - token
+    - code
+    - session
+    - key
+  syntheticTestEmailDomain: example.com # RFC 2606 domain for dummy QA inputs; never use real customer PII
+
 # Additional CSS selectors verified under client-side Privacy Shield masking during browser QA.
 privacySelectors:
   - "[data-bugfence-mask]"
@@ -107,7 +146,7 @@ privacySelectors:
   - "input[type='password']"
 
 # ---------------------------------------------------------------------------
-# 3. Fix & Regression Verification (`bugfence-fix-verify`)
+# 4. Fix & Regression Verification (`bugfence-fix-verify`)
 # ---------------------------------------------------------------------------
 # Command used to run baselined Playwright reproduction tests locally.
 testCommand: npx playwright test
@@ -118,9 +157,11 @@ verificationDefaults:
 
 fixVerify:
   preferFixDraft: false # true = propose create_fix_draft PR drafts; false = ask local fix vs PR draft
+  branchPrefix: fix/bf- # Suggested git branch prefix for local fixes
+  includeIssueRefInPr: true # Include BF-<number> in PRs so GitHub App FixLinks tracks merge -> deploy
 
 # ---------------------------------------------------------------------------
-# 4. Agency & Client Reporting (`bugfence-client-brief`)
+# 5. Agency & Client Reporting (`bugfence-client-brief`)
 # ---------------------------------------------------------------------------
 clientReporting:
   audience: stakeholder # executive | stakeholder | technical_client
@@ -132,7 +173,7 @@ clientReporting:
   brandSignOffName: Delivery Team # Non-PII team signature only (no personal emails)
 
 # ---------------------------------------------------------------------------
-# 5. Product Feedback & Release Readiness (`bugfence-product-feedback`, `bugfence-release-readiness`)
+# 6. Product Feedback & Release Readiness (`bugfence-product-feedback`, `bugfence-release-readiness`)
 # ---------------------------------------------------------------------------
 feedbackFocus:
   priorityAreas:
@@ -143,8 +184,13 @@ feedbackFocus:
     - high
   impactWindowDays: 30 # 7 | 30 | 90
 
+releaseReadiness:
+  requireUatSignOff: true
+  allowReleaseOnlyDossier: false
+  incidentWindow: 24h # 1h | 6h | 24h | 72h | 7d
+
 # ---------------------------------------------------------------------------
-# 6. Tracker, Chat, Companion MCP Labels & Setup Defaults (`bugfence-tracker-handoff`, `bugfence-setup-audit`)
+# 7. Tracker, Chat & Companion MCP Labels (`bugfence-tracker-handoff`, `bugfence-setup-audit`)
 # ---------------------------------------------------------------------------
 tracker:
   defaultTarget: github # github | jira | linear | generic
@@ -164,7 +210,7 @@ companions:
   slackChannel: "#qa-releases"
 
 # ---------------------------------------------------------------------------
-# 7. Release Diff & Monorepo Service Ownership (`bugfence-release-diff`)
+# 8. Release Diff & Monorepo Service Ownership (`bugfence-release-diff`)
 # ---------------------------------------------------------------------------
 monorepo:
   defaultEnvironment: production
@@ -180,17 +226,20 @@ monorepo:
       testCommand: npm --workspace services/checkout test
 
 # ---------------------------------------------------------------------------
-# 8. Custom Team Playbooks & Non-Security Skill Overrides (Optional)
+# 9. Custom Team Playbooks & Non-Security Skill Overrides (Optional)
 # ---------------------------------------------------------------------------
-# Reference team-authored playbooks stored in `.bugfence/workflows/*.md` (composes built-in skills safely).
+# Reference team-authored playbooks stored in `.bugfence/workflows/*.md`
+# (see `examples/workflows/post-deploy-smoke.md` — composes built-in skills safely).
 customPlaybooks:
   - name: post-deploy-smoke
     file: .bugfence/workflows/post-deploy-smoke.md
     description: Run release diff, open-round readiness check, and draft smoke checklist after staging deploy.
 
-# Safe non-security formatting/workflow tweaks per skill (never overrides safety or sign-off rules).
+# Safe non-security formatting/workflow tweaks per skill (never overrides safety, privacy, or sign-off rules).
 skillOverrides:
   bugfence-uat-plan:
     autoOpenConsole: true
   bugfence-fix-verify:
     requireLocalTestsBeforeFix: true
+  bugfence-release-diff:
+    autoCheckSourceMaps: true

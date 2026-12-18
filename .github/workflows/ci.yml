@@ -44,12 +44,23 @@ jobs:
               "mcp_config.json",
               "hooks.json",
               "rules/AGENTS.md",
+              "examples/agent-profile.yaml",
+              "examples/checklists/smoke.yaml",
+              "examples/workflows/post-deploy-smoke.md",
               "hooks/secret-guard.mjs",
               "hooks/uat-host-guard.mjs",
               "dist/mcp-server.js"
             ];
             for (const rel of required) {
               if (!fs.existsSync(rel)) throw new Error("Missing required file: " + rel);
+            }
+            const rulesBuf = fs.readFileSync("rules/AGENTS.md");
+            if (rulesBuf.length >= 4096) throw new Error("rules/AGENTS.md exceeds 4 KB (" + rulesBuf.length + " bytes)");
+            const skillDirs = fs.readdirSync("skills", { withFileTypes: true }).filter(e => e.isDirectory());
+            if (skillDirs.length !== 12) throw new Error("Expected 12 skills, found " + skillDirs.length);
+            for (const dir of skillDirs) {
+              const md = fs.readFileSync(path.join("skills", dir.name, "SKILL.md"), "utf8");
+              if (!md.startsWith("---")) throw new Error("Missing frontmatter in skills/" + dir.name + "/SKILL.md");
             }
 
             const jsonFiles = [];
@@ -76,7 +87,8 @@ jobs:
               [".codex-plugin/plugin.json", JSON.parse(fs.readFileSync(".codex-plugin/plugin.json", "utf8")).version],
               [".agents/plugins/marketplace.json", JSON.parse(fs.readFileSync(".agents/plugins/marketplace.json", "utf8")).plugins[0].version],
               ["gemini-extension.json", JSON.parse(fs.readFileSync("gemini-extension.json", "utf8")).version],
-              ["server.json", JSON.parse(fs.readFileSync("server.json", "utf8")).version]
+              ["server.json", JSON.parse(fs.readFileSync("server.json", "utf8")).version],
+              ["server.json packages[0]", JSON.parse(fs.readFileSync("server.json", "utf8")).packages?.[0]?.version]
             ];
             for (const [label, ver] of versions) {
               if (ver !== root.version) throw new Error("Version mismatch in " + label + ": " + ver + " !== " + root.version);
@@ -103,8 +115,8 @@ jobs:
               ["GitHub PAT", new RegExp("\\b" + ghp + "[A-Za-z0-9]{8,}")],
               ["GitHub fine-grained PAT", new RegExp("\\b" + ghPat + "[A-Za-z0-9_]{8,}")],
               ["PEM private key", new RegExp(pemHeader)],
-              ["BugFence server key assignment", /\bBUGFENCE_(?:MASTER|ADMIN|SECRET|SESSION)_KEY\s*[:=]\s*["'\'']?(?!<|\$\{)[A-Za-z0-9._-]{12,}/],
-              ["BugFence token", /\b(?:bfscim|bf_sess|bf_ext|bf_extr|bf_admin|bf_mcp)_[A-Za-z0-9._-]{8,}/],
+              ["BugFence server key assignment", /\bBUGFENCE_(?:(?:MASTER|ADMIN|SECRET|ENTERPRISE|SESSION|INTEGRATIONS|SIGNING|IDENTITY|WEBHOOK|GITHUB_APP_PRIVATE|GITHUB_APP_CLIENT|GITHUB_APP_WEBHOOK|TURNSTILE|DODO_API|DODO_WEBHOOK|RAZORPAY_KEY|RAZORPAY_WEBHOOK|OAUTH_CLIENT|SAML_PRIVATE|AI_API|API)_(?:KEY|SECRET)|SMTP_PASS)\s*[:=]\s*["'\'']?(?!<|\$\{)[A-Za-z0-9._+/=-]{12,}/],
+              ["BugFence token", /\b(?:bfscim|bf_sess|bf_ext|bf_extr|bf_extc|bf_admin|bf_mcp|bf_mcpr)_[A-Za-z0-9._-]{8,}/],
               ["hardcoded home path", homePath],
               ["private monorepo path", /(?:^|[\s"'\''`(\[])(?:packages\/(?:server|dashboard)\/|openspec\/)/]
             ];

@@ -1,0 +1,44 @@
+# Starter reusable UAT checklist suite for `.bugfence/checklists/smoke.yaml`.
+# Copy to `.bugfence/checklists/<suite>.yaml` in your repository root.
+# Loaded automatically by `bugfence-uat-plan` and `bugfence-uat-run`.
+# SECURITY: Never include real user PII, credentials, project keys, webhook URLs, or review tokens here.
+
+suite: smoke
+description: Core staging smoke suite verifying auth, primary routes, Privacy Shield masking, and mobile layout.
+items:
+  - externalId: SMOKE-01
+    title: Sign-in flow and initial dashboard mount
+    path: /login
+    priority: critical
+    steps: >-
+      1. Open /login on the allowlisted staging URL.
+      2. Sign in with a synthetic QA account (e.g. qa-tester@example.com — never real customer PII).
+      3. Confirm redirect to /dashboard completes cleanly.
+    expected: Zero 5xx network errors, zero uncaught console errors, and primary dashboard widgets render.
+
+  - externalId: SMOKE-02
+    title: Privacy Shield masking and Review Dock visual pin
+    path: /dashboard
+    priority: high
+    steps: >-
+      1. Open a view containing password inputs or [data-bugfence-mask] / [data-bugfence-block] elements.
+      2. Enter synthetic non-sensitive dummy text and trigger a masked capture or Review Dock pin.
+    expected: Masked fields remain redacted before capture and pin metadata records clean route geometry.
+
+  - externalId: SMOKE-03
+    title: Core task flow and error handling
+    path: /checkout
+    priority: high
+    steps: >-
+      1. Complete the primary happy-path user journey using synthetic test inputs.
+      2. Trigger one validation error and verify inline recovery messaging.
+    expected: Clean state transitions, no unhandled promise rejections, and clear user-facing validation copy.
+
+  - externalId: SMOKE-04
+    title: Mobile viewport layout and navigation hygiene
+    path: /dashboard
+    priority: normal
+    steps: >-
+      1. Switch viewport to Mobile (390x844).
+      2. Inspect header navigation, tables/cards, and BugFence widget trigger placement.
+    expected: Zero horizontal overflow, readable touch targets, and unobstructed Review Dock access.
