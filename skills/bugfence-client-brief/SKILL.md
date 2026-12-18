@@ -1,7 +1,7 @@
 ---
 name: bugfence-client-brief
 description: >-
-  Use this skill when preparing a client-safe UAT round brief, reviewing client-visible issue threads, or drafting an agency stakeholder summary pending human review in BugFence.
+  [Read / Draft] Write a client-safe UAT update (no internal notes) and optional pending summary draft.
 ---
 
 # BugFence Agency Client Brief & Summary Draft Runbook
@@ -16,7 +16,7 @@ flowchart TD
     ToolCheck -- No --> Missing["STOP: Report missing uat toolset\nGuide owner to Settings -> AI agents (MCP)"]
     ToolCheck -- Yes --> List["2. Call list_rounds()"]
     List --> Count{"How many rounds found?"}
-    Count -- "0 rounds" --> EmptyHITL["HITL Gate: 0 UAT rounds exist\nAsk user:\nA) Draft a UAT round (bugfence-uat)\nB) Write a project-level brief from list_issues + get_feedback_stats\nC) Verify active project / switch credential (bugfence_status)"]
+    Count -- "0 rounds" --> EmptyHITL["HITL Gate: 0 UAT rounds exist\nAsk user:\nA) Draft a UAT round (bugfence-uat-plan)\nB) Write a project-level brief from list_issues + get_feedback_stats\nC) Verify active project / switch credential (bugfence_status)"]
     Count -- "Multiple rounds" --> PickHITL["HITL Gate: Multiple rounds found\nList roundId, name, status, kind, release, env\nAsk user which roundId (and snapshot version if closed)"]
     Count -- "1 matching round" --> StateCheck{"Round status?"}
     PickHITL --> StateCheck
@@ -42,7 +42,7 @@ flowchart TD
 | **Required toolsets** | `uat` (read) |
 | **Optional toolsets** | `issues` (for `list_issue_comments` with `visibility: "client"` or 0-round project fallback via `list_issues` + `get_feedback_stats`), `problems` (optional 0-round feedback summary) |
 | **Write gate (optional)** | `draft_round_summary` works **only on `open` rounds** (`409 ROUND_NOT_OPEN` on `draft` or `closed`), enforces `<= 1500` characters, and requires `BUGFENCE_MCP_ENABLE_WRITE=true` **and** write authorization (`mcp:write` locally, or non-Viewer + Org MCP Policy + OAuth `bugfence:write` remotely). Read-only & Demo workspaces (`demo: true`) output a copy-ready brief instead. |
-| **MCP App & Prompt** | Interactive side pane: `open_uat_console({ roundId })` · Companion MCP prompt: `client_brief` |
+| **MCP App, Resource & Prompt** | Interactive side pane: `open_uat_console({ roundId })` · Resource: `bugfence://round/{id}` · Bare-MCP prompt: `client_brief` |
 | **Profile keys (`.bugfence/agent-profile.yaml`)** | `clientReporting.audience` (`executive` \| `stakeholder` \| `technical_client`), `clientReporting.tone` (`concise` \| `formal` \| `plain_language`), `clientReporting.maxSummaryChars` (`1500`), `clientReporting.includeKnownIssues`, `clientReporting.includePageCoverage`, `clientReporting.audienceNotes`, `clientReporting.brandSignOffName`, `feedbackFocus.releaseBlockers` |
 | **Deployment & Entitlements** | `bugfence_status` reports `deploymentMode` (`cloud` vs. `self_hosted`), `demo` read-only state, `dashboardUrl`, `rounds` entitlement, and `clientSpace.audienceLevel`. Warn explicitly if `clientSpace` is not configured. Cloud summaries use managed **BugFence AI**; Self-Hosted uses configured AI or deterministic fallback. |
 
@@ -51,7 +51,7 @@ flowchart TD
 Always pause and ask the user instead of guessing or fabricating content:
 
 1. **0 rounds returned (`list_rounds` is empty):** Do **not** invent a UAT round brief. Report the active project, `deploymentMode`, and `rounds` entitlement from `bugfence_status` and ask the user to choose:
-   - **Option A:** Switch to `bugfence-uat` to draft a new UAT round (confirming release version, explicit `environment`, `scope.baseUrl`, and concrete `pages[]`).
+   - **Option A:** Switch to `bugfence-uat-plan` to draft a new UAT round (confirming release version, explicit `environment`, `scope.baseUrl`, and concrete `pages[]`).
    - **Option B:** Write a project-level client update from `list_issues` + `get_feedback_stats` (if `issues` is granted).
    - **Option C:** Confirm whether the MCP credential / OAuth session points at the intended BugFence project.
 2. **Multiple rounds (or multiple closed snapshots):** Present a compact table (`roundId`, `name`, `status`, `kind`, `releaseVersion`, `environment`) and ask which `roundId` (and optional snapshot `version` for closed rounds) to brief.

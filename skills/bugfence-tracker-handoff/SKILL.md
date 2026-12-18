@@ -1,7 +1,7 @@
 ---
 name: bugfence-tracker-handoff
 description: >-
-  Use this skill when jumping from an external Jira, Linear, GitHub issue/PR, or Sentry reference into BugFence evidence, or when combining BugFence MCP with external Jira, Linear, GitHub, or Slack MCP servers under a strict human-confirmation gate.
+  [Read / Draft] Look up Jira, Linear, GitHub, or Sentry refs and draft sanitized tickets or Slack/Teams updates.
 ---
 
 # BugFence Multi-MCP Tracker & Channel Handoff Runbook
@@ -42,7 +42,7 @@ flowchart TD
 | **Required toolsets** | `integrations` (strictly read-only in BugFence MCP; degrades gracefully if only `issues` is granted by building a manual sanitized summary without `draft_tracker_ticket`) |
 | **Optional toolsets** | `issues` (`get_issue`, `get_issue_evidence`, `get_reproduction_guide`, `search_issues`, `open_issue_workbench`), `releases` (`get_suspect_commits`) |
 | **Write gate** | **None in BugFence MCP.** BugFence MCP **never** posts, comments, transitions, or sends messages to Jira, Linear, GitHub, Slack, Teams, or any third-party service. Any outbound write via a *separate* external MCP server requires **explicit human confirmation**. |
-| **MCP App & Prompt** | Interactive side pane: `open_issue_workbench({ issueId })` (when `issues` granted) · Companion MCP prompt: `investigate_external_ticket` |
+| **MCP App, Resource & Prompt** | Interactive side pane: `open_issue_workbench({ issueId })` (when `issues` granted) · Resource: `bugfence://issue/{id}` · Bare-MCP prompt: `investigate_external_ticket` |
 | **Profile keys (`.bugfence/agent-profile.yaml`)** | `tracker.defaultTarget` (`github` \| `jira` \| `linear` \| `generic`), `tracker.defaultChannelFormat` (`slack` \| `teams` \| `markdown`), `tracker.escalationSeverities`, `tracker.projectKeyPrefix`, `monorepo.services` |
 | **Deployment Context** | `bugfence_status` reports `deploymentMode`, `demo`, and `dashboardUrl` (used for secret-free Evidence Console handoff links). |
 

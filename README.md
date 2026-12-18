@@ -1,25 +1,28 @@
 # BugFence Agent Plugin
 
-Connect your AI IDE to **BugFence** for privacy-safe visual bug triage, governed UAT rounds, clubbed product feedback insights, and baselined fix verification — with visual workflow diagrams, interactive human-in-the-loop (HITL) ask-back checkpoints, and mandatory human sign-off.
+Connect your AI IDE to **BugFence** for privacy-safe visual bug triage, governed UAT rounds, grouped product feedback insights, and proven fix verification — with 11 role-based workflows, interactive side-pane consoles, human-in-the-loop checkpoints, and mandatory human sign-off.
 
 ## What You Get
 
-- **Live IDE Consoles (MCP Apps):** Open the interactive **BugFence Issue Workbench** (`open_issue_workbench` — timeline, symbolication, repro, baseline, and fix-draft preview), **BugFence UAT Console** (`open_uat_console` — visual Human vs. AI Advisory readiness ring, coverage bar, checklist & pinned reports), and **BugFence Feedback Hub** (`open_feedback_hub` — clubbed product Problems, inline SVG impact rankings, and human decision queue) directly in your IDE side pane.
-- **8 Built-In Visual Workflows (Skills)** — each equipped with a Mermaid decision flowchart, Preflight & Context matrix, interactive HITL ask-back checkpoints (including empty-state recovery), and schema-verified MCP parameter tables. Full-plugin local installs launch the bundled MCP server with `--no-prompts` so your IDE `/` menu shows these 8 rich Skills cleanly without duplicating the 11 bare-MCP starter prompts (bare MCP clients such as Cursor, VS Code, or Remote OAuth endpoints keep all 11 MCP prompts enabled by default):
+- **Live IDE Consoles (MCP Apps):** Open the interactive **BugFence Issue Workbench** (`open_issue_workbench` — timeline, symbolication, repro, baseline, and fix-draft preview), **BugFence UAT Console** (`open_uat_console` — visual Human vs. AI Advisory readiness ring, coverage bar, checklist & pinned reports), and **BugFence Feedback Hub** (`open_feedback_hub` — grouped product Problems, inline SVG impact rankings, and human decision queue) directly in your IDE side pane.
+- **11 Role- & Mode-Separated Workflows (Skills)** — covering 100% of all 81 MCP tools and 8 resources, each with a Mermaid decision flowchart, Preflight & Context table, explicit human-in-the-loop ask-back checkpoints, and schema-verified field tables. Full-plugin local installs launch the bundled MCP server with `--no-prompts` so your IDE `/` menu shows only these 11 rich Skills without duplicating the 11 bare-MCP starter prompts (bare MCP clients like Cursor, VS Code, and Remote OAuth endpoints keep all 11 MCP prompts enabled by default):
 
-| Role / Goal | Skill | Required / Key Toolsets | What it delivers |
-| :--- | :--- | :--- | :--- |
-| **QA Lead / Tester** | `bugfence-uat` | `uat`, `issues` | Drafts UAT rounds with concrete `pages[]`, guides fragment-first `#bugfence_review=` landing URLs, pins defects with client-side Privacy Shield (`BugFence.pinReport()` / Review Dock), and records **advisory** checklist outcomes. |
-| **Developer** | `bugfence-fixloop` | `issues`, `fixloop`, `releases` | Investigates fenced diagnostics + pin geometry, proves a failing repro baseline (`failedAt: "assertion"`), prepares a local fix or pending-approval `create_fix_draft`, and records automated verification (`1–20` runs). |
-| **Product Manager** | `bugfence-product-feedback` | `problems`, `insights`, `issues` | Synthesizes clubbed Problems, 7/30/90d Impact Rankings, velocity trends, pending cluster proposals, and `markdown` / `openspec` Problem brief exports. |
-| **Release Manager** | `bugfence-release-readiness` | `uat`, `releases`, `fixloop`, `insights` | Assembles an advisory Go/No-Go dossier combining UAT exit criteria (strictly separating human vs. automated runs), stale approvals, pending retests, release diffs, and recent incidents. |
-| **Agency PM / Account Lead** | `bugfence-client-brief` | `uat`, `issues` | Assembles client-safe UAT round briefs (`get_client_round_brief`, `list_issue_comments` with `visibility: "client"`) with guided 0-round empty-state recovery and optional `<= 1500`-char pending summary drafts (`draft_round_summary` on open rounds). |
-| **Workspace / Setup Admin** | `bugfence-intake-setup` | `setup`, `integrations` | Audits intakes, capture ceilings, allowed origins, Privacy Shield selectors, routing rules, and connector health, and dry-run validates custom form JSON via `validate_form_config` (strictly read-only). |
-| **Support / Multi-MCP Handoff** | `bugfence-tracker-handoff` | `integrations`, `issues` | Resolves Jira, Linear, GitHub, or Sentry keys (`find_issue_by_external_ref`) and generates zero-push sanitized `draft_tracker_ticket` / `draft_channel_update` drafts behind a hard human-confirmation gate before external MCP writes. |
-| **Monorepo Triage Lead** | `bugfence-monorepo-triage` | `setup`, `releases`, `issues`, `fixloop` | Scopes triage by service (`list_services`), diffs releases (`compare_releases`), checks symbolication and metadata-only source map coverage (`list_sourcemap_releases`, `get_release_sourcemaps`), and surfaces exact CLI upload commands. |
+| Skill | Mode | Role | Required Toolsets | What it delivers |
+| :--- | :--- | :--- | :--- | :--- |
+| **`bugfence-overview`** | Read-only | Anyone / Onboarding | None (uses granted areas) | Verifies connection, deployment mode, permissions, and delivers a 1-screen pulse of open bugs, incidents, active UAT, pending retests, and grouped feedback. |
+| **`bugfence-triage`** | Read-only | Developer / Support | `issues` | Investigates open bugs, raw reports (`list_bug_reports`), timelines (`get_issue_timeline`), grouped reports (`list_issue_reports`), and trace-linked issues (`get_related_issues`) without editing code. |
+| **`bugfence-fix-verify`** | Code + Write | Developer | `issues`, `fixloop` | Proves a failing reproduction baseline (`failedAt: "assertion"`), applies a local patch or pending-approval `create_fix_draft`, and records automated verification (`1–20` runs). |
+| **`bugfence-uat-plan`** | Plan / Draft | QA Lead / PM | `uat` | Designs a UAT round (`releaseVersion`, explicit `environment`, concrete relative `pages[]`, `devices`, `exitCriteria`) and draft checklist for human review and opening (no browser). |
+| **`bugfence-uat-run`** | Browser QA | QA / Tester | `uat` | Executes an open UAT checklist in the browser on concrete `#bugfence_review=` landing pages with Privacy Shield pinning (`BugFence.pinReport()` / Review Dock) and advisory outcomes. |
+| **`bugfence-release-diff`** | Read-only | Developer / Eng Lead | `releases` | Compares two releases (`compare_releases`), scopes triage by monorepo service (`list_services`), inspects suspect commits, and audits metadata-only source map coverage. |
+| **`bugfence-release-readiness`** | Read-only | Release Manager | `uat` or `releases` | Assembles an advisory Go/No-Go dossier from UAT exit criteria (strictly separating human vs. advisory runs), stale approvals, pending retests, release diffs, and live incidents. |
+| **`bugfence-product-feedback`** | Read-only | Product Manager | `problems` | Synthesizes grouped user feedback (Problems), 7/30/90d Impact Rankings, velocity trends, pending human proposals, and `markdown` / `openspec` spec brief exports. |
+| **`bugfence-client-brief`** | Read / Draft | Agency / Account Lead | `uat` | Assembles client-safe UAT updates (`get_client_round_brief`, `list_issue_comments` with `visibility: "client"`) and optional `<= 1500`-char pending summary drafts (`draft_round_summary`). |
+| **`bugfence-tracker-handoff`** | Read / Draft | Support / Developer | `integrations` | Resolves Jira, Linear, GitHub, or Sentry keys (`find_issue_by_external_ref`) and builds zero-push `draft_tracker_ticket` / `draft_channel_update` drafts behind a hard human-confirmation gate. |
+| **`bugfence-setup-audit`** | Read-only | Admin / Owner | `setup` | Audits SDK verification, allowed origins, capture ceilings, Privacy Shield, routing rules, and connector sync health, and dry-run validates custom form JSON (`validate_form_config`). |
 
-- **Isolated QA Subagent (`bugfence-qa`):** Runs visual QA, UAT checklists, and repro baselines with browser + BugFence MCP access and **zero code-editing or shell permissions**.
-- **Automatic Security Guardrails (Hooks + Rules):** `hooks/secret-guard.mjs` blocks accidental credential, OAuth token, `?bugfence_review=` query-string, non-browser `#bugfence_review=`, JWT, or database-URL leaks in tool calls; `hooks/uat-host-guard.mjs` blocks automated UAT drafting (`create_draft_round`, `add_checklist_item`) and browser navigation against unapproved production hosts; and `rules/AGENTS.md` enforces `<untrusted_bug_telemetry>` fencing and HITL checkpoints.
+- **Isolated QA Subagent (`bugfence-qa`):** Runs visual QA, UAT checklists, read-only bug triage, and repro baselines with browser + BugFence MCP access and **zero code-editing or shell permissions**.
+- **Automatic Security Guardrails (Hooks + Rules):** `hooks/secret-guard.mjs` blocks accidental credential, OAuth token, `?bugfence_review=` query-string, non-browser `#bugfence_review=`, JWT, or database-URL leaks in tool calls; `hooks/uat-host-guard.mjs` blocks automated UAT drafting (`create_draft_round`, `add_checklist_item`) and browser navigation against unapproved production hosts; and `rules/AGENTS.md` enforces `<untrusted_bug_telemetry>` fencing, HITL checkpoints, and Intent → Skill routing.
 
 ---
 
@@ -27,8 +30,8 @@ Connect your AI IDE to **BugFence** for privacy-safe visual bug triage, governed
 
 Requires **Node.js 20+** for local `stdio` execution (or connect directly to your workspace's Remote MCP Streamable HTTP endpoint `https://.../mcp` via OAuth 2.1 + PKCE with zero local keys).
 
-- **Antigravity:** Install this plugin from `https://github.com/bug-fence/bugfence-agent-plugin` (or download a tailored `.zip` in **Settings → AI agents (MCP)**). In **Plugins → BugFence**, set **BugFence Server URL** (`https://api.bug-fence.com`, your Self-Hosted HTTPS URL, or `http://localhost:4000`), your **Scoped MCP Credential**, and optionally **Enable Advisory Writes** (`false` by default — read-only), enable the plugin, and ask the agent to run `bugfence_status`.
-- **Claude Code:** Install via the bundled marketplace manifest (`.claude-plugin/marketplace.json`) or load this repository directly (`.claude-plugin/plugin.json`, `.mcp.json`, `.claude-plugin/hooks/hooks.json`). Export `BUGFENCE_SERVER_URL` and `BUGFENCE_SECRET_KEY` in your shell environment (all granted toolsets including `setup` and `integrations` are honored automatically), or configure Remote OAuth 2.1 at your workspace's `https://.../mcp` URL.
+- **Antigravity:** Install this plugin from `https://github.com/bug-fence/bugfence-agent-plugin` (or download a tailored `.zip` in **Settings → AI agents (MCP)**). In **Plugins → BugFence**, set **BugFence Server URL** (`https://api.bug-fence.com`, your Self-Hosted HTTPS URL, or `http://localhost:4000`), your **Scoped MCP Credential**, and optionally **Enable Advisory Writes** (`false` by default — read-only), enable the plugin, and run `/bugfence-overview`.
+- **Claude Code:** Install via the bundled marketplace manifest (`.claude-plugin/marketplace.json`) or load this repository directly (`.claude-plugin/plugin.json`, `.mcp.json`, `.claude-plugin/hooks/hooks.json`). Export `BUGFENCE_SERVER_URL` and `BUGFENCE_SECRET_KEY` in your shell environment, or configure Remote OAuth 2.1 at your workspace's `https://.../mcp` URL.
 - **Gemini CLI:** Install this repository as a Gemini CLI extension (`gemini-extension.json`, `rules/AGENTS.md`):
   ```bash
   gemini extensions install https://github.com/bug-fence/bugfence-agent-plugin
@@ -60,18 +63,18 @@ Requires **Node.js 20+** for local `stdio` execution (or connect directly to you
 Use this path if your workspace runs on **BugFence Cloud** (`bug-fence.com`):
 
 1. Open your BugFence project → **Settings → AI agents (MCP)** as an **Owner** or **Admin**.
-2. Create a dedicated **Scoped MCP Credential** (`mcp:read`, or add `mcp:write` if you want drafts and advisory results) and pick only the product areas you need (`issues`, `uat`, `problems`, `insights`, `fixloop`, `releases`, `setup`, `integrations`).
+2. Create a dedicated **Scoped MCP Credential** (`mcp:read`, or add `mcp:write` if you want drafts and advisory results) and pick a role preset (**Developer**, **QA & UAT**, **Product**, **Agency / Support**) or custom product areas (`issues`, `uat`, `problems`, `insights`, `fixloop`, `releases`, `setup`, `integrations`).
 3. Configure your IDE:
-   - **Antigravity:** Open **Plugins → BugFence**, enter your **BugFence Server URL** (`https://api.bug-fence.com` or your Cloud workspace URL) and your **Scoped MCP Credential**, enable the plugin, and ask the agent to call `bugfence_status`.
+   - **Antigravity:** Open **Plugins → BugFence**, enter your **BugFence Server URL** (`https://api.bug-fence.com` or your Cloud workspace URL) and your **Scoped MCP Credential**, enable the plugin, and run `/bugfence-overview`.
    - **Team Remote OAuth (Cloud / SSO):** If your organization enabled Remote MCP (Streamable HTTP), connect directly to your workspace's `https://.../mcp` URL and sign in via **BugFence-native OAuth 2.1 + PKCE** — no local keys needed, with live Workspace SSO, role, project access, SCIM offboarding, and Organization MCP Policy enforcement.
-   - **Tailored per-IDE or Universal Offline `.zip`:** In **Settings → AI agents (MCP)** (Step 3), select your exact IDE (**Antigravity**, **Claude Code**, **OpenAI Codex**, **Gemini CLI**) or **All IDEs (universal)** and click **Download .zip**. Each tailored archive includes only that IDE's manifest files alongside all 8 skills, full `rules/AGENTS.md`, both security hooks, `agents/bugfence-qa.md`, `assets/logo.svg`, `examples/agent-profile.yaml`, and standalone `dist/mcp-server.js` — with zero secrets embedded.
+   - **Tailored per-IDE or Universal Offline `.zip`:** In **Settings → AI agents (MCP)** (Step 3), select your exact IDE (**Antigravity**, **Claude Code**, **OpenAI Codex**, **Gemini CLI**) or **All IDEs (universal)** and click **Download .zip**. Each archive includes only that IDE's manifests alongside all 11 skills, full `rules/AGENTS.md`, both security hooks, `agents/bugfence-qa.md`, `assets/logo.svg`, `examples/agent-profile.yaml`, and standalone `dist/mcp-server.js` — with zero secrets embedded.
 
 ### Path B: Self-Hosted & Local Development Operators
 
 Use this path if you run **BugFence Self-Hosted** (Docker/VPC/air-gapped) or local development:
 
 1. In your BugFence Dashboard (**Settings → AI agents (MCP)**), choose **Local (stdio)** for single-developer use or **Remote (HTTPS + OAuth 2.1)** for team-wide central access behind your reverse proxy.
-2. **Air-gapped / Offline VPCs:** Pick your IDE (or **All IDEs (universal)**) in **Settings → AI agents (MCP)** and click **Download .zip** — the server packages your instance URL, zero secrets, all 8 skills, both hooks, and standalone `dist/mcp-server.js` for 100% offline execution. Or deploy the optional `docker compose --profile mcp up -d` sidecar behind TLS (with `BUGFENCE_INTERNAL_SERVER_URL=http://server:4000` for private bridge API routing and BugFence-native OAuth 2.1 enabled by default).
+2. **Air-gapped / Offline VPCs:** Pick your IDE (or **All IDEs (universal)**) in **Settings → AI agents (MCP)** and click **Download .zip** — the server packages your instance URL, zero secrets, all 11 skills, both hooks, and standalone `dist/mcp-server.js` for 100% offline execution. Or deploy the optional `docker compose --profile mcp up -d` sidecar behind TLS (with `BUGFENCE_INTERNAL_SERVER_URL=http://server:4000` for private bridge API routing and BugFence-native OAuth 2.1 enabled by default).
 3. Enter your instance URL (for example `https://bugs.your-company.com` or `http://localhost:4000` locally) and your scoped credential. Non-localhost URLs must use `https://`.
 
 ### Enabling Advisory Writes (Optional)
@@ -88,15 +91,15 @@ All sessions stay **read-only by default** even if your credential or OAuth toke
 
 ---
 
-## Customize Per Project (Survives Plugin Updates)
+## Customize Per Repository (Survives Plugin Updates)
 
-Copy `examples/agent-profile.yaml` to `.bugfence/agent-profile.yaml` in any repository to customize:
-- `allowedUatHosts` (also enforced by `hooks/uat-host-guard.mjs`), `defaultEnvironment`, `defaultDevice`, `trackedPages`, `defaultLandingPath`, and `uatDefaults`
-- `privacySelectors` for client-side Privacy Shield verification
-- `testCommand` and `verificationDefaults` for `bugfence-fixloop`
-- `clientReporting` (`audience`, `tone`, `maxSummaryChars: 1500`, `includeKnownIssues`, `includePageCoverage`) for `bugfence-client-brief`
-- `feedbackFocus` (`priorityAreas`, `releaseBlockers`, `impactWindowDays`) for Product Feedback & Release Readiness
-- `tracker` (`defaultTarget`, `defaultChannelFormat`, `escalationSeverities`) and `monorepo` service ownership maps
+Copy `examples/agent-profile.yaml` to `.bugfence/agent-profile.yaml` in any repository to customize defaults across all 11 skills without modifying plugin files:
+- `overview` (`incidentWindow`, `sections`) & `triage` (`defaultStatus`, `defaultSeverity`, `includeConsoleTail`, `includeNetworkLog`, `includeRelatedTraces`)
+- `allowedUatHosts` (enforced by `hooks/uat-host-guard.mjs`), `defaultEnvironment`, `defaultDevice`, `trackedPages`, `defaultLandingPath`, `uatDefaults`, `uatPlan.defaultExitCriteria`, and `privacySelectors`
+- `testCommand`, `verificationDefaults`, and `fixVerify.preferFixDraft` for `bugfence-fix-verify`
+- `clientReporting` (`audience`, `tone`, `maxSummaryChars: 1500`, `includeKnownIssues`, `includePageCoverage`, `brandSignOffName`) for `bugfence-client-brief`
+- `feedbackFocus` (`priorityAreas`, `releaseBlockers`, `impactWindowDays`) for `bugfence-product-feedback` & `bugfence-release-readiness`
+- `tracker` (`defaultTarget`, `defaultChannelFormat`, `escalationSeverities`) and `monorepo` service ownership maps for `bugfence-tracker-handoff`, `bugfence-setup-audit`, and `bugfence-release-diff`
 
 To allow an extra staging URL in the production-host safety hook, list it under `allowedUatHosts` in `.bugfence/agent-profile.yaml` (block list or inline `[...]` array) or set `BUGFENCE_ALLOWED_UAT_HOSTS=https://staging.example.com`.
 

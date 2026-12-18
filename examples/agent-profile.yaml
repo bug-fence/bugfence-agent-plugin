@@ -4,11 +4,29 @@
 # or `#bugfence_review=` access codes in this file.
 
 # ---------------------------------------------------------------------------
-# 1. Autonomous UAT & Staging Host Safety (read by hooks/uat-host-guard.mjs)
+# 1. Connection Pulse & Read-Only Triage (`bugfence-overview`, `bugfence-triage`)
+# ---------------------------------------------------------------------------
+overview:
+  incidentWindow: 24h # 1h | 6h | 24h | 72h | 7d
+  sections:
+    - issues
+    - uat
+    - problems
+    - fixloop
+
+triage:
+  defaultStatus: unresolved # unresolved | resolved | ignored | all
+  defaultSeverity: high # critical | high | medium | low
+  includeConsoleTail: false # Set true to inspect bounded console tail by default
+  includeNetworkLog: false # Set true to inspect bounded failed/slow network log
+  includeRelatedTraces: true # Automatically check trace-correlated sibling issues
+
+# ---------------------------------------------------------------------------
+# 2. UAT Planning & Staging Browser QA (`bugfence-uat-plan`, `bugfence-uat-run`)
 # ---------------------------------------------------------------------------
 # Localhost and *.staging.* / *.preview.* / *.dev.* / *.qa.* / *.sandbox.* / *.test.*
-# are allowed by default. List any extra approved staging or QA hosts below
-# (supports either YAML block list or inline `[...]` array syntax).
+# are allowed by default (enforced by hooks/uat-host-guard.mjs).
+# Add extra approved staging or QA hosts below (YAML block list or inline `[...]` array).
 # Note: BugFence server site URLs require https:// except localhost / 127.0.0.1 / *.localhost.
 allowedUatHosts:
   - http://localhost:5173
@@ -29,7 +47,7 @@ trackedPages:
   - /checkout
 defaultLandingPath: /login
 
-# Optional structured defaults when drafting new UAT rounds via `create_draft_round`.
+# Optional structured defaults when planning/drafting UAT rounds (`bugfence-uat-plan`).
 uatDefaults:
   baseUrl: http://localhost:5173
   environment: staging
@@ -42,14 +60,20 @@ uatDefaults:
     - Chrome Desktop
     - Safari Mobile
 
-# Additional CSS selectors verified under client-side Privacy Shield masking during UAT.
+uatPlan:
+  defaultExitCriteria:
+    checklistCoverage: 100
+    criticalAcceptance: true
+    signOffs: true
+
+# Additional CSS selectors verified under client-side Privacy Shield masking during browser QA.
 privacySelectors:
   - "[data-bugfence-mask]"
   - "[data-bugfence-block]"
   - "input[type='password']"
 
 # ---------------------------------------------------------------------------
-# 2. Fix-Loop & Regression Verification (`bugfence-fixloop`)
+# 3. Fix & Regression Verification (`bugfence-fix-verify`)
 # ---------------------------------------------------------------------------
 # Command used to run baselined Playwright reproduction tests locally.
 testCommand: npx playwright test
@@ -58,8 +82,11 @@ verificationDefaults:
   environment: staging
   runs: 3 # Repeated runs (1-20) for flake detection in `report_verification`
 
+fixVerify:
+  preferFixDraft: false # true = propose create_fix_draft PR drafts; false = ask local fix vs PR draft
+
 # ---------------------------------------------------------------------------
-# 3. Agency & Client Reporting (`bugfence-client-brief`)
+# 4. Agency & Client Reporting (`bugfence-client-brief`)
 # ---------------------------------------------------------------------------
 clientReporting:
   audience: stakeholder # executive | stakeholder | technical_client
@@ -71,7 +98,7 @@ clientReporting:
   brandSignOffName: Delivery Team # Non-PII team signature only (no personal emails)
 
 # ---------------------------------------------------------------------------
-# 4. Product Feedback & Release Readiness (`bugfence-product-feedback`, `bugfence-release-readiness`)
+# 5. Product Feedback & Release Readiness (`bugfence-product-feedback`, `bugfence-release-readiness`)
 # ---------------------------------------------------------------------------
 feedbackFocus:
   priorityAreas:
@@ -83,7 +110,7 @@ feedbackFocus:
   impactWindowDays: 30 # 7 | 30 | 90
 
 # ---------------------------------------------------------------------------
-# 5. Tracker & Channel Handoff Defaults (`bugfence-tracker-handoff`, `bugfence-intake-setup`)
+# 6. Tracker, Chat & Setup Audit Defaults (`bugfence-tracker-handoff`, `bugfence-setup-audit`)
 # ---------------------------------------------------------------------------
 tracker:
   defaultTarget: github # github | jira | linear | generic
@@ -94,7 +121,7 @@ tracker:
   projectKeyPrefix: APP # Non-secret label only (never tokens or webhook URLs)
 
 # ---------------------------------------------------------------------------
-# 6. Monorepo Service Ownership (`bugfence-monorepo-triage`)
+# 7. Release Diff & Monorepo Service Ownership (`bugfence-release-diff`)
 # ---------------------------------------------------------------------------
 monorepo:
   defaultEnvironment: production

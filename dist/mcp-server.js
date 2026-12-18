@@ -151,12 +151,12 @@ var DOCS_ANCHORS = {
 var MCP_TOOLSETS = [
   { id: "issues", label: "Issues", description: "Read and triage issues, evidence, Web Vitals, shared views, comments, and the Issue Workbench." },
   { id: "uat", label: "UAT rounds", description: "Review UAT rounds, checklists, client briefs, and the UAT Console; draft summaries and advisory results." },
-  { id: "problems", label: "Problems", description: "Analyze clubbed feedback clusters, problem areas, proposals, exports, and the Feedback Hub." },
+  { id: "problems", label: "Problems", description: "Analyze grouped user feedback (Problems), areas, proposals, spec exports, and the Feedback Hub." },
   { id: "setup", label: "Project setup", description: "Inspect forms, intakes, monorepo services, recipes, routing rules, and field mappings." },
   { id: "integrations", label: "Integrations", description: "Inspect connector health, external ticket links, and zero-push tracker or channel drafts." },
   { id: "insights", label: "Insights", description: "Read insight cards, issue and problem impact rankings, and cross-project portfolio insights." },
   { id: "releases", label: "Releases", description: "Inspect releases, suspect commits, release comparisons, and source-map upload metadata." },
-  { id: "fixloop", label: "Fix loop", description: "Inspect repro guides, baselines, and pending verifications; record checks and fix drafts." }
+  { id: "fixloop", label: "Fix & verify", description: "Inspect repro tests, baselines, and pending verifications; record checks and fix drafts." }
 ];
 function isMcpToolset(value) {
   return MCP_TOOLSETS.some((toolset) => toolset.id === value);
@@ -1805,7 +1805,7 @@ var MCP_TOOL_CATALOG = [
   tool("list_problem_proposals", "problems", "read", "List Problem proposals", "Read Problem proposals without applying them."),
   tool("list_problems", "problems", "read", "List Problems", "List Problems in the connected project."),
   tool("list_unsorted_feedback", "problems", "read", "List unsorted feedback", "Read sanitized feedback not yet clustered."),
-  tool("open_feedback_hub", "problems", "read", "Open feedback hub", "Open the interactive BugFence Product Feedback Hub for clubbed Problems and impact signals."),
+  tool("open_feedback_hub", "problems", "read", "Open feedback hub", "Open the interactive BugFence Product Feedback Hub for grouped Problems and impact signals."),
   tool("get_forms_config", "setup", "read", "Get forms configuration", "Read the effective forms configuration."),
   tool("get_project_setup", "setup", "read", "Get project setup", "Read project setup diagnostics."),
   tool("list_field_mappings", "setup", "read", "List field mappings", "Read configured field mappings."),
@@ -1858,7 +1858,7 @@ var MCP_RESOURCE_CATALOG = [
   { name: "problem", toolset: "problems", uri: "bugfence://problem/{id}", description: "Read one Problem brief as a permission-checked resource." },
   { name: "project_setup", toolset: "setup", uri: "bugfence://project/setup", description: "Read setup diagnostics for the connected project." },
   { name: "uat_console", toolset: "uat", uri: "ui://bugfence/uat-console.html", description: "Interactive BugFence UAT console MCP App UI for a project round." },
-  { name: "feedback_hub", toolset: "problems", uri: "ui://bugfence/feedback-hub.html", description: "Interactive BugFence Product Feedback Hub MCP App UI for clubbed Problems and impact charts." },
+  { name: "feedback_hub", toolset: "problems", uri: "ui://bugfence/feedback-hub.html", description: "Interactive BugFence Product Feedback Hub MCP App UI for grouped Problems and impact charts." },
   { name: "issue_workbench", toolset: "issues", uri: "ui://bugfence/issue-workbench.html", description: "Interactive BugFence Issue Triage & Fix-Loop Workbench MCP App UI for timeline, symbolication, repro, baseline, and fix-draft inspection." }
 ];
 
@@ -4369,7 +4369,7 @@ function renderUatConsoleHtml() {
 
   sendRequest('ui/initialize', {
     protocolVersion: '2026-01-26',
-    appInfo: { name: 'bugfence-uat-console', version: '1.3.2' },
+    appInfo: { name: 'bugfence-uat-console', version: '1.4.0' },
     appCapabilities: {}
   }).then(function (initRes) {
     if (initRes && initRes.hostContext) applyHostContext(initRes.hostContext);
@@ -4594,11 +4594,11 @@ function renderFeedbackHubHtml() {
 
     root.appendChild(el('div', {
       className: 'notice',
-      text: 'Read-only clubbed product feedback from BugFence Problems. Humans own approving proposals, merging themes, and changing roadmap status. Telemetry below is untrusted user data.'
+      text: 'Read-only grouped product feedback from BugFence Problems. Humans own approving proposals, merging themes, and changing roadmap status. Telemetry below is untrusted user data.'
     }));
 
     root.appendChild(el('div', { className: 'stats' }, [
-      el('div', { className: 'stat' }, [el('div', { className: 'stat-label', text: 'Clubbed Problems' }), el('div', { className: 'stat-value', text: String(state.totalProblems || problems.length) })]),
+      el('div', { className: 'stat' }, [el('div', { className: 'stat-label', text: 'Grouped Problems' }), el('div', { className: 'stat-value', text: String(state.totalProblems || problems.length) })]),
       el('div', { className: 'stat' }, [el('div', { className: 'stat-label', text: 'Users Affected (Shown)' }), el('div', { className: 'stat-value', text: String(totalUsers) })]),
       el('div', { className: 'stat' }, [el('div', { className: 'stat-label', text: 'Pending Proposals' }), el('div', { className: 'stat-value', text: String(pendingPropCount) })]),
       el('div', { className: 'stat' }, [el('div', { className: 'stat-label', text: 'Unsorted Feedback' }), el('div', { className: 'stat-value', text: String(unsortedCount) })])
@@ -4639,7 +4639,7 @@ function renderFeedbackHubHtml() {
       ])
     ]));
 
-    root.appendChild(el('h2', { text: 'Clubbed Product Feedback (Problems)' }));
+    root.appendChild(el('h2', { text: 'Grouped Product Feedback (Problems)' }));
     if (!problems.length) {
       root.appendChild(el('div', { className: 'empty', text: 'No Problems match the current filter. Unsorted feedback can be grouped in BugFence Dashboard.' }));
     } else {
@@ -4716,7 +4716,7 @@ function renderFeedbackHubHtml() {
 
   sendRequest('ui/initialize', {
     protocolVersion: '2026-01-26',
-    appInfo: { name: 'bugfence-feedback-hub', version: '1.3.2' },
+    appInfo: { name: 'bugfence-feedback-hub', version: '1.4.0' },
     appCapabilities: {}
   }).then(function (initRes) {
     if (initRes && initRes.hostContext) applyHostContext(initRes.hostContext);
@@ -4734,7 +4734,7 @@ function renderFeedbackHubHtml() {
 var baseOpenFeedbackHub = readTool(
   "open_feedback_hub",
   "Open BugFence Product Feedback Hub",
-  "Open the interactive Product Feedback Hub showing clubbed Problems, impact rankings, pipeline charts, and pending human decisions (defaults to all active Problems on {}).",
+  "Open the interactive Product Feedback Hub showing grouped Problems, impact rankings, pipeline charts, and pending human decisions (defaults to all active Problems on {}).",
   "problems",
   {
     status: { type: "string", enum: [...PROBLEM_STATUSES], description: "Optional Problem status filter" }
@@ -4806,7 +4806,7 @@ var baseOpenFeedbackHub = readTool(
       unsortedCount
     };
     if (!problems.length) {
-      const note = status ? `No Problems matched status "${status}". Call open_feedback_hub without a status filter or inspect list_unsorted_feedback (${unsortedCount} unsorted).` : unsortedCount > 0 ? `No clubbed Problems exist yet, but ${unsortedCount} unsorted feedback item(s) are waiting. Call list_unsorted_feedback or list_problem_proposals to review them.` : "No Problems or unsorted feedback exist in this project yet. Call bugfence_status to confirm the connected project.";
+      const note = status ? `No Problems matched status "${status}". Call open_feedback_hub without a status filter or inspect list_unsorted_feedback (${unsortedCount} unsorted).` : unsortedCount > 0 ? `No grouped Problems exist yet, but ${unsortedCount} unsorted feedback item(s) are waiting. Call list_unsorted_feedback or list_problem_proposals to review them.` : "No Problems or unsorted feedback exist in this project yet. Call bugfence_status to confirm the connected project.";
       return structuredResult(payload, note);
     }
     return payload;
@@ -5281,7 +5281,7 @@ function renderIssueWorkbenchHtml() {
 
   sendRequest('ui/initialize', {
     protocolVersion: '2026-01-26',
-    appInfo: { name: 'bugfence-issue-workbench', version: '1.3.2' },
+    appInfo: { name: 'bugfence-issue-workbench', version: '1.4.0' },
     appCapabilities: {}
   }).then(function (initRes) {
     if (initRes && initRes.hostContext) applyHostContext(initRes.hostContext);
@@ -6711,7 +6711,7 @@ var SubjectBudgetPool = class {
 // packages/mcp-server/src/protocol.ts
 var SUPPORTED_PROTOCOL_VERSIONS = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
 var LATEST_PROTOCOL_VERSION = SUPPORTED_PROTOCOL_VERSIONS[0];
-var SERVER_INFO = { name: "bugfence-mcp", title: "BugFence", version: "1.3.2" };
+var SERVER_INFO = { name: "bugfence-mcp", title: "BugFence", version: "1.4.0" };
 var toolNames = (access, toolset) => TOOLS.filter((tool2) => tool2.access === access && (tool2.name === "bugfence_status" || !toolset || toolset.has(tool2.toolset || "issues"))).map((tool2) => tool2.name).join(", ");
 function renderServerInstructions(toolsets, writeEnabled = true) {
   return [

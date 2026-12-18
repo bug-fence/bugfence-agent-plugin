@@ -1,13 +1,13 @@
 {
   "name": "bugfence",
   "displayName": "BugFence",
-  "version": "1.3.2",
-  "description": "Privacy-first visual feedback, governed UAT rounds, clubbed product insights, and baselined fix verification for AI coding agents over BugFence MCP.",
+  "version": "1.4.0",
+  "description": "Privacy-first visual bug triage, governed UAT rounds, grouped product insights, and proven fix verification for AI coding agents over BugFence MCP.",
   "logo": "assets/logo.svg",
   "suggestedPrompts": [
-    "Check BugFence status, summarize top open issues, product feedback, and release readiness",
-    "Plan or run an advisory UAT round on our staging app with Privacy Shield and concrete landing pages",
-    "Investigate the top BugFence issue, prove a failing repro baseline, or prepare a client-safe brief"
+    "Check BugFence connection and show a read-only pulse of open bugs, active UAT, and top user feedback",
+    "Investigate the top open BugFence bug (timeline, trace-linked issues, root cause) without editing code",
+    "Plan a staging UAT round or run an open UAT checklist with Privacy Shield pinning"
   ],
   "author": {
     "name": "BugFence",

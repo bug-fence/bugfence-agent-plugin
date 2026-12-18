@@ -1,12 +1,12 @@
 ---
-name: bugfence-intake-setup
+name: bugfence-setup-audit
 description: >-
-  Use this skill when auditing or designing BugFence project intakes, custom UAT forms, routing rules, Privacy Shield settings, or external tracker connectors via read-only setup MCP tools.
+  [Read-only] Audit SDK setup, Privacy Shield, connectors, routing rules, and dry-run validate custom forms.
 ---
 
-# BugFence Intake, Forms & Connector Audit Runbook
+# BugFence Setup, Privacy Shield, Connectors & Form Validation Audit
 
-Inspect project setup diagnostics, validate custom UAT and feedback form configurations with zero live mutation, audit **Privacy Shield** capture ceilings and allowed origins, and check external connector sync health — handing clean, validated proposals to a workspace Owner or Admin to apply in the BugFence Dashboard.
+Inspect project setup diagnostics, dry-run validate custom UAT and feedback form JSON with zero live mutation, audit **Privacy Shield** capture ceilings and allowed origins, and check external connector sync health — handing clean, validated proposals to a workspace Owner or Admin to apply in the BugFence Dashboard.
 
 ## Workflow & Decision Flow
 
@@ -40,7 +40,7 @@ flowchart TD
 | **Required toolsets** | `setup` (strictly read-only) |
 | **Optional toolsets** | `integrations` (strictly read-only: `get_connector_status`, `list_sync_activity`) |
 | **Write gate** | **None — `setup` and `integrations` MCP tools are strictly read-only.** Agents inspect, validate, and propose diffs; workspace Owners/Admins apply live changes in BugFence **Project setup** and **Settings**. |
-| **MCP Prompt & Resource** | Companion MCP prompt: `design_intake_form` · Read-only MCP resource: `bugfence://project/setup` |
+| **MCP Prompt & Resource** | Bare-MCP prompt: `design_intake_form` · Read-only MCP resource: `bugfence://project/setup` |
 | **Profile keys (`.bugfence/agent-profile.yaml`)** | `allowedUatHosts`, `privacySelectors`, `uatDefaults.baseUrl`, `tracker.defaultTarget` |
 | **Deployment, Demo & Plan Notes** | `bugfence_status` reports `deploymentMode` (`cloud` vs. `self_hosted`), `demo` read-only flag (demo sandboxes lock settings writes), `dashboardUrl`, and `customForms` entitlement. On Self-Hosted deployments, verify `allowedOrigins` uses exact `https://` origins (or loopback `http://` locally) and matches `BUGFENCE_PUBLIC_API_URL`. |
 
@@ -61,10 +61,10 @@ Always pause and ask the user at these checkpoints:
 2. Read `.bugfence/agent-profile.yaml` (if present) for `allowedUatHosts`, `privacySelectors`, and `tracker`.
 
 ### 2. Audit Intakes, Capture Ceilings, Forms & Privacy Shield (Avoid Double-Fetching)
-1. Call `get_project_setup({})` first — it already bundles `setup`, `intakes`, `forms`, `clientSpace`, and `policy` in one call! Only call `list_intakes` or `get_forms_config` if pagination is needed or `unavailableSections` flags them.
+1. Call `get_project_setup({})` (or read `bugfence://project/setup`) first — it already bundles `setup`, `intakes`, `forms`, `clientSpace`, and `policy` in one call! Only call `list_intakes` or `get_forms_config` if pagination is needed or `unavailableSections` flags them.
 2. Call `list_recipes({})`, `list_route_rules({})`, `list_field_mappings({})`, and `list_services({})`.
 3. Inspect key operational signals:
-   - **SDK verification (`setup.state`):** Flag `configuration_required` (missing/invalid public API URL) or `awaiting_event` (no verified report received yet) vs. `verified`.
+   - **SDK verification (`setup.state`):** Flag `configuration_required` or `awaiting_event` vs. `verified`.
    - **Allowed origins:** Verify staging/local UAT hosts (`allowedUatHosts`) are included without overly broad wildcards (`["*"]`) in production; non-local Self-Hosted origins must use `https://`.
    - **Intakes & capture ceilings:** Verify `visual`, `browser`, and `replay` ceilings, daily caps, paused status, and consent copy align with data sensitivity (especially guest intakes).
    - **Privacy Shield alignment:** Verify sensitive surfaces use `data-bugfence-mask`, `data-bugfence-block`, `maskInputs: true`, and selectors listed in `.bugfence/agent-profile.yaml` (`privacySelectors`).
@@ -82,13 +82,13 @@ Present a short, prioritized checklist grouped by impact (**Security & Privacy S
 
 | Tool | Toolset | Required Fields | Optional Fields & Validation Rules |
 | :--- | :--- | :--- | :--- |
-| `get_project_setup` | `setup` | — | `{}` — bundles `setup` (including `state`: `configuration_required` \| `awaiting_event` \| `verified`), `intakes`, `forms`, `clientSpace`, `policy`. |
+| `get_project_setup` | `setup` | — | `{}` — bundles `setup` (`state`: `configuration_required` \| `awaiting_event` \| `verified`), `intakes`, `forms`, `clientSpace`, `policy`. |
 | `list_intakes` | `setup` | — | `limit?` (`1–100`), `offset?` — call only if paging or missing from `get_project_setup`. |
 | `get_forms_config` | `setup` | — | `{}` — returns active forms config and `customFormsAllowed` (call only if missing from `get_project_setup`). |
 | `list_recipes` | `setup` | — | `limit?` (`1–100`), `offset?` — workflow preset catalog. |
 | `list_route_rules` | `setup` | — | `limit?` (`1–100`), `offset?` |
 | `list_field_mappings` | `setup` | — | `limit?` (`1–100`), `offset?` |
-| `list_services` | `setup` | — | `q?` (`<=100`), `filter?` (`"all"` \| `"mapped"` \| `"unmapped"`), `limit?`, `offset?` |
+| `list_services` | `setup` | — | `q?` (`<=100`), `filter?` (`"all"` \| `"mapped"` \| `"unmapped"`), `limit?` (`1–100`), `offset?` |
 | `validate_form_config` | `setup` | `config` (`{ templates, fields?, templateFields?, textEdit? }`) | **Dry-run only (`applied: false`).** `templates`: 1–4 unique values from `"bug"` \| `"uat"` \| `"feedback"` \| `"idea"`. `fields` (max 50): `{ key (^[a-zA-Z][a-zA-Z0-9_]{0,39}$), label (1–120), type ("text" \| "textarea" \| "select" \| "multiselect" \| "checkbox" \| "number" \| "url" \| "email"), required?, help? (<=300), options? (required & unique for `select`/`multiselect` ONLY, forbidden on other types, max 50), labels? (locale map, max 20) }`. **Reserved preset keys cannot be reused:** `testCaseId`, `expected`, `actual`, `result`, `problem`. Check `effective` vs. `configuration` for plan gating. |
 | `get_connector_status` | `integrations` | — | `{}` — sanitized connector status & two-way sync flags; zero tokens or webhook URLs. |
 | `list_sync_activity` | `integrations` | — | `limit?` (`1–50`), `cursor?`, `issueId?`, `provider?`, `action?`, `status?` (`"pending"` \| `"running"` \| `"succeeded"` \| `"retryable_failed"` \| `"terminal_failed"` \| `"uncertain"` \| `"cancelled"`) |

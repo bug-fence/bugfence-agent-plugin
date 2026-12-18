@@ -24,10 +24,14 @@ tools:
   - get_problem_brief
   - record_checklist_result
   - get_bug_diagnostics
+  - list_bug_reports
   - list_issues
   - search_issues
   - get_issue
   - get_issue_evidence
+  - get_issue_timeline
+  - list_issue_reports
+  - get_related_issues
   - get_reproduction_guide
   - get_repro_test
   - record_repro_baseline

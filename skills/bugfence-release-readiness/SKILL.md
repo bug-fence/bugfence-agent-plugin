@@ -1,7 +1,7 @@
 ---
 name: bugfence-release-readiness
 description: >-
-  Use this skill when evaluating whether a release or pull request is ready to ship by combining BugFence UAT exit criteria, page coverage, suspect commits, pending fix verifications, and high-impact regressions.
+  [Read-only] Build an advisory Go/No-Go dossier from UAT criteria, sign-offs, pending retests, and incidents.
 ---
 
 # BugFence Release Readiness Runbook
@@ -29,7 +29,7 @@ flowchart TD
     Console --> Gates["4. Collect independent Go/No-Go gate signals\nA) UAT Gate: criteria, checklist, page_coverage, sign_off, known_issues, reports\nB) Fixloop Gate: list_pending_verifications + get_verification_status\nC) Releases Gate: get_release_issues, compare_releases, get_suspect_commits\nD) Live Risk Gate: list_incidents (issues) + get_impact_ranking (insights)"]
     ReleaseOnlyHITL -- "Proceed release-only" --> Gates
     Gates --> Split["5. Separate Human vs. AI Advisory evidence\nFlag NO_EXECUTABLE_ITEMS, CONDITIONS_OPEN, staleAt/staleReason"]
-    Split --> Dossier["6. Present Advisory Go / No-Go Dossier\nHITL Next-Action Fork: fix blockers (bugfence-fixloop),\ndraft stakeholder update (bugfence-client-brief),\nor human Dashboard close (extend / accept_risk / carry_over)"]
+    Split --> Dossier["6. Present Advisory Go / No-Go Dossier\nHITL Next-Action Fork: fix blockers (bugfence-fix-verify),\ndraft stakeholder update (bugfence-client-brief),\nor human Dashboard close (extend / accept_risk / carry_over)"]
 ```
 
 ## Preflight & Context
@@ -39,7 +39,7 @@ flowchart TD
 | **Required toolsets** | `uat` (full UAT + sign-off gate) **or** `releases` (release-only readiness when 0 rounds exist, explicitly flagged as lacking UAT sign-off) |
 | **Optional toolsets** | `releases` (`list_releases`, `get_release_issues`, `compare_releases`, `get_suspect_commits`), `fixloop` (`list_pending_verifications`, `get_verification_status`), `issues` (`list_issues`, `list_incidents`), `insights` (`get_impact_ranking`, `get_insight_cards`). Always state explicitly which gates were unchecked if an optional toolset is absent. |
 | **Write gate** | **None (strictly read-only workflow).** Agents never record sign-off, waive critical items, accept risk, extend deadlines, or close/reopen rounds. |
-| **MCP App & Prompt** | Interactive side pane: `open_uat_console({ roundId })` · Companion MCP prompt: `release_readiness` |
+| **MCP App, Resource & Prompt** | Interactive side pane: `open_uat_console({ roundId })` · Resource: `bugfence://round/{id}` · Bare-MCP prompt: `release_readiness` |
 | **Profile keys (`.bugfence/agent-profile.yaml`)** | `feedbackFocus.releaseBlockers` (e.g. `critical`, `high`), `feedbackFocus.priorityAreas`, `monorepo.defaultEnvironment` |
 | **Deployment Context** | `bugfence_status` reports `deploymentMode` (`cloud` vs. `self_hosted`), `demo`, `dashboardUrl`, and `rounds` entitlement. |
 
@@ -47,12 +47,12 @@ flowchart TD
 
 Always pause and ask the user at these checkpoints:
 
-1. **0 rounds and 0 releases exist:** Report the connected project and `rounds` entitlement from `bugfence_status`; ask whether to verify the active project, draft a UAT round (`bugfence-uat`), or run an open-issue + incident scan (`list_issues`, `list_incidents`).
+1. **0 rounds and 0 releases exist:** Report the connected project and `rounds` entitlement from `bugfence_status`; ask whether to verify the active project, draft a UAT round (`bugfence-uat-plan`), or run an open-issue + incident scan (`list_issues`, `list_incidents`).
 2. **Release exists without a UAT round:** Clearly note that no UAT round covers the candidate release and ask whether to run a **release + fix-verification dossier only** (flagged as missing UAT sign-off) or draft a UAT round first.
 3. **Multiple rounds or releases exist:** Present candidate rounds (`id`, `name`, `status`, `kind`, `releaseVersion`, `environment`) and releases (`version`, `environment`, `service`) and ask which `roundId`, `base`/`head` release pair, and `environment` to evaluate.
 4. **Partial toolset visibility:** If `fixloop`, `releases`, `issues`, or `insights` is not granted, list the unchecked gate(s) prominently so no approver mistakes an unchecked gate for a pass.
 5. **Blocked release next-step fork:** When criteria are unmet, ask the human owner which follow-up they want:
-   - Fix specific blockers (`bugfence-fixloop`),
+   - Fix specific blockers (`bugfence-fix-verify`),
    - Draft a stakeholder/client status update (`bugfence-client-brief`), or
    - Review the three human-only Dashboard close options (**Extend deadline**, **Accept risk and close** [owner/admin with mandatory reason], or **Carry over and close** into a new draft round).
 
