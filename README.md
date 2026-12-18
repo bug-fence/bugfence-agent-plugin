@@ -5,7 +5,7 @@ Connect your AI IDE to **BugFence** for privacy-safe visual bug triage, governed
 ## What You Get
 
 - **Live IDE Consoles (MCP Apps):** Open the interactive **BugFence Issue Workbench** (`open_issue_workbench` — timeline, symbolication, repro, baseline, and fix-draft preview), **BugFence UAT Console** (`open_uat_console` — visual Human vs. AI Advisory readiness ring, coverage bar, checklist & pinned reports), and **BugFence Feedback Hub** (`open_feedback_hub` — clubbed product Problems, inline SVG impact rankings, and human decision queue) directly in your IDE side pane.
-- **8 Built-In Visual Workflows (Skills)** — each equipped with a Mermaid decision flowchart, Preflight & Context matrix, interactive HITL ask-back checkpoints (including empty-state recovery), and schema-verified MCP parameter tables:
+- **8 Built-In Visual Workflows (Skills)** — each equipped with a Mermaid decision flowchart, Preflight & Context matrix, interactive HITL ask-back checkpoints (including empty-state recovery), and schema-verified MCP parameter tables. Full-plugin local installs launch the bundled MCP server with `--no-prompts` so your IDE `/` menu shows these 8 rich Skills cleanly without duplicating the 11 bare-MCP starter prompts (bare MCP clients such as Cursor, VS Code, or Remote OAuth endpoints keep all 11 MCP prompts enabled by default):
 
 | Role / Goal | Skill | Required / Key Toolsets | What it delivers |
 | :--- | :--- | :--- | :--- |

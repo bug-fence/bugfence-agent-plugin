@@ -3,7 +3,7 @@
   "name": "com.bug-fence/mcp",
   "title": "BugFence MCP",
   "description": "Privacy-first visual bug reporting, governed UAT rounds, clubbed product feedback insights, and baselined fix verification with zero-media telemetry fencing.",
-  "version": "1.3.1",
+  "version": "1.3.2",
   "repository": {
     "url": "https://github.com/bug-fence/bugfence-agent-plugin",
     "source": "github"
@@ -19,7 +19,7 @@
     {
       "registryType": "npm",
       "identifier": "@bugfence/mcp-server",
-      "version": "1.3.1",
+      "version": "1.3.2",
       "transport": {
         "type": "stdio"
       },

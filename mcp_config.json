@@ -2,7 +2,7 @@
   "mcpServers": {
     "mcp": {
       "command": "node",
-      "args": ["${PLUGIN_ROOT}/dist/mcp-server.js"],
+      "args": ["${PLUGIN_ROOT}/dist/mcp-server.js", "--no-prompts"],
       "env": {
         "BUGFENCE_SERVER_URL": "${BUGFENCE_SERVER_URL}",
         "BUGFENCE_SECRET_KEY": "${BUGFENCE_SECRET_KEY}",

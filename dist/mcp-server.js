@@ -4369,7 +4369,7 @@ function renderUatConsoleHtml() {
 
   sendRequest('ui/initialize', {
     protocolVersion: '2026-01-26',
-    appInfo: { name: 'bugfence-uat-console', version: '1.3.1' },
+    appInfo: { name: 'bugfence-uat-console', version: '1.3.2' },
     appCapabilities: {}
   }).then(function (initRes) {
     if (initRes && initRes.hostContext) applyHostContext(initRes.hostContext);
@@ -4716,7 +4716,7 @@ function renderFeedbackHubHtml() {
 
   sendRequest('ui/initialize', {
     protocolVersion: '2026-01-26',
-    appInfo: { name: 'bugfence-feedback-hub', version: '1.3.1' },
+    appInfo: { name: 'bugfence-feedback-hub', version: '1.3.2' },
     appCapabilities: {}
   }).then(function (initRes) {
     if (initRes && initRes.hostContext) applyHostContext(initRes.hostContext);
@@ -5281,7 +5281,7 @@ function renderIssueWorkbenchHtml() {
 
   sendRequest('ui/initialize', {
     protocolVersion: '2026-01-26',
-    appInfo: { name: 'bugfence-issue-workbench', version: '1.3.1' },
+    appInfo: { name: 'bugfence-issue-workbench', version: '1.3.2' },
     appCapabilities: {}
   }).then(function (initRes) {
     if (initRes && initRes.hostContext) applyHostContext(initRes.hostContext);
@@ -6711,7 +6711,7 @@ var SubjectBudgetPool = class {
 // packages/mcp-server/src/protocol.ts
 var SUPPORTED_PROTOCOL_VERSIONS = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
 var LATEST_PROTOCOL_VERSION = SUPPORTED_PROTOCOL_VERSIONS[0];
-var SERVER_INFO = { name: "bugfence-mcp", title: "BugFence", version: "1.3.1" };
+var SERVER_INFO = { name: "bugfence-mcp", title: "BugFence", version: "1.3.2" };
 var toolNames = (access, toolset) => TOOLS.filter((tool2) => tool2.access === access && (tool2.name === "bugfence_status" || !toolset || toolset.has(tool2.toolset || "issues"))).map((tool2) => tool2.name).join(", ");
 function renderServerInstructions(toolsets, writeEnabled = true) {
   return [
@@ -6735,9 +6735,11 @@ var McpProtocol = class {
   constructor(options) {
     this.options = options;
     this.budget = options.budget || new ToolCallBudget();
+    this.promptsEnabled = options.promptsEnabled ?? true;
   }
   options;
   budget;
+  promptsEnabled;
   /** Returns the response to send, or null for notifications. Never throws. */
   async handle(message) {
     if (Array.isArray(message)) return error(null, -32600, "Batch requests are not supported");
@@ -6760,7 +6762,11 @@ var McpProtocol = class {
           return ok(id2, {
             protocolVersion: negotiateProtocolVersion(params.protocolVersion),
             serverInfo: SERVER_INFO,
-            capabilities: { tools: { listChanged: false }, prompts: { listChanged: false }, resources: { listChanged: false } },
+            capabilities: {
+              tools: { listChanged: false },
+              ...this.promptsEnabled ? { prompts: { listChanged: false } } : {},
+              resources: { listChanged: false }
+            },
             instructions: renderServerInstructions(catalog.toolsets, this.options.writeEnabled && catalog.writeAllowed !== false)
           });
         }
@@ -6771,7 +6777,7 @@ var McpProtocol = class {
         case "tools/call":
           return await this.callTool(id2, msg.params);
         case "prompts/list":
-          return ok(id2, { prompts: listPrompts((await this.catalog()).toolsets) });
+          return ok(id2, { prompts: this.promptsEnabled ? listPrompts((await this.catalog()).toolsets) : [] });
         case "prompts/get":
           return this.getPromptResult(id2, msg.params);
         case "resources/list":
@@ -7338,16 +7344,18 @@ function startMcpServer(options = {}) {
   const api = validScopedConfig ? createApiClient(validScopedConfig) : null;
   const catalogFilter = api && validScopedConfig ? createCatalogFilter(api, validScopedConfig.toolsets) : null;
   const writeEnabled = !!validScopedConfig?.allowWrite;
+  const promptsEnabled = options.promptsEnabled ?? true;
   for (const problem of loaded.problems) log.write(`[bugfence-mcp] setup problem: ${problem}
 `);
   for (const warning of loaded.warnings) log.write(`[bugfence-mcp] warning: ${warning}
 `);
   if (validScopedConfig) {
-    log.write(`[bugfence-mcp] ready (server ${validScopedConfig.serverUrl.origin}, ${writeEnabled ? "read + write tools" : "read-only tools"})
+    log.write(`[bugfence-mcp] ready (server ${validScopedConfig.serverUrl.origin}, ${writeEnabled ? "read + write tools" : "read-only tools"}${promptsEnabled ? "" : ", prompts hidden"})
 `);
   }
   const protocol = new McpProtocol({
     writeEnabled,
+    promptsEnabled,
     resolveContext: () => validScopedConfig && api ? {
       api,
       actor: "local",
@@ -7410,13 +7418,15 @@ async function runMcp(argv = process.argv.slice(2)) {
   if (argv.includes("--help") || argv.includes("-h")) {
     process.stderr.write([
       "BugFence MCP server",
-      "  (default)  stdio transport. Env: BUGFENCE_SERVER_URL, BUGFENCE_SECRET_KEY (sk_ci_\u2026 with mcp:read), BUGFENCE_MCP_ENABLE_WRITE=true",
-      "  --http     remote transport. Also: BUGFENCE_MCP_PUBLIC_URL, BUGFENCE_MCP_OAUTH_ISSUER, [BUGFENCE_MCP_OAUTH_AUDIENCE],",
-      "             [BUGFENCE_MCP_OAUTH_JWKS_URL], [BUGFENCE_MCP_HTTP_HOST=127.0.0.1], [BUGFENCE_MCP_HTTP_PORT=4100], [BUGFENCE_MCP_ALLOWED_ORIGINS]",
+      "  (default)      stdio transport. Env: BUGFENCE_SERVER_URL, BUGFENCE_SECRET_KEY (sk_ci_\u2026 with mcp:read), BUGFENCE_MCP_ENABLE_WRITE=true",
+      "  --no-prompts   omit MCP prompt slash commands (used by full Agent Plugins that already bundle richer Skills)",
+      "  --http         remote transport. Also: BUGFENCE_MCP_PUBLIC_URL, BUGFENCE_MCP_OAUTH_ISSUER, [BUGFENCE_MCP_OAUTH_AUDIENCE],",
+      "                 [BUGFENCE_MCP_OAUTH_JWKS_URL], [BUGFENCE_MCP_HTTP_HOST=127.0.0.1], [BUGFENCE_MCP_HTTP_PORT=4100], [BUGFENCE_MCP_ALLOWED_ORIGINS]",
       `Docs: ${MCP_DOCS_URL}`
     ].join("\n") + "\n");
     return;
   }
+  const promptsEnabled = !argv.includes("--no-prompts");
   if (argv.includes("--http")) {
     const running = await startMcpHttpServer();
     const shutdown = () => {
@@ -7426,7 +7436,7 @@ async function runMcp(argv = process.argv.slice(2)) {
     process.once("SIGTERM", shutdown);
     return;
   }
-  startMcpServer();
+  startMcpServer({ promptsEnabled });
 }
 if (require.main === module) {
   runMcp().catch((err) => {
