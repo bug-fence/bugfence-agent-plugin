@@ -42,7 +42,7 @@ flowchart TD
 | :--- | :--- |
 | **Required toolsets** | `setup` (strictly read-only) |
 | **Optional toolsets** | `integrations` (strictly read-only: `get_connector_status`, `list_sync_activity`) |
-| **Write gate** | **None — `setup` and `integrations` MCP tools are strictly read-only.** Agents inspect, validate, and propose diffs; workspace Owners/Admins apply live changes in BugFence **Project setup** and **Settings** (locked on `demo: true` sandboxes). |
+| **Write gate & Role behavior** | **None — `setup` and `integrations` MCP tools are strictly read-only.** Inspect `User role`, `Auth mode`, `Access`, and `Org MCP policy` from `bugfence_status` upfront: **`viewer`** — `setup` is excluded from default `viewerAllowedToolsets`; if restricted, **stop cleanly at preflight** explaining the Viewer policy restriction (if an owner explicitly grants `setup`, keep the audit strictly read-only). **`member`** runs the audit and **hands off all Dashboard configuration edits** (`allowedOrigins`, intakes, connectors, forms, recipes) to an `admin`/`owner`. **`admin`/`owner`** receives direct Dashboard deep links (locked on `demo: true` sandboxes) while remembering MCP never applies live configuration changes directly. |
 | **MCP Prompt & Resource** | Bare-MCP prompt: `design_intake_form` · Read-only MCP resource: `bugfence://project/setup` |
 | **Profile keys (`.bugfence/agent-profile.yaml`)** | `project.{repo,expectedProjectName,framework}`, `interaction.{mode,verbosity,showChangeReceipt}`, `setupAudit.{forbidWildcardOrigins,maxRequiredCustomFields,expectedCaptureCeiling}`, `privacy.*`, `allowedUatHosts`, `privacySelectors`, `uatDefaults.baseUrl`, `tracker.defaultTarget`, `companions` |
 | **Deployment, Demo & Plan Notes** | `bugfence_status` reports `deploymentMode` (`cloud` vs. `self_hosted`), `demo`, `dashboardUrl`, and `customForms` entitlement. On Self-Hosted deployments, verify `allowedOrigins` uses exact `https://` origins (or loopback `http://` locally) and matches `BUGFENCE_PUBLIC_API_URL`. |
@@ -78,7 +78,7 @@ fields:
 ## Step-by-Step Execution
 
 ### 1. Preflight & Read-Only Workspace Cross-Check
-1. Call `bugfence_status` and confirm `setup` (and optionally `integrations`), `deploymentMode`, `demo`, and `customForms` entitlement.
+1. Call `bugfence_status` and confirm `User role`, `Auth mode`, `Access`, `Org MCP policy`, `setup` (and optionally `integrations`), `deploymentMode`, `demo`, and `customForms` entitlement. If `User role` is `viewer` and `setup` is restricted by policy, stop cleanly at preflight with a plain-English explanation and offer read-only skills (`bugfence-overview`, `bugfence-triage`).
 2. Read `.bugfence/agent-profile.yaml` (if present) for `project.repo`, `setupAudit.*`, `privacy.*`, `allowedUatHosts`, `privacySelectors`, and `tracker` (never reading `.env` or private keys).
 3. Only when the open workspace matches the connected project, optionally scan local source **read-only (never `.env`)** to cross-check `BugFenceProvider` / `BugFence.init` calls, duplicate launchers, CSP headers, and `[data-bugfence-mask]` / `[data-bugfence-block]` usage.
 
@@ -97,7 +97,7 @@ fields:
 2. Call `list_sync_activity` for `status: "terminal_failed"`, `"retryable_failed"`, and `"uncertain"` to catch delivery or field-mapping failures.
 
 ### 4. Propose Actionable Diffs & Print Change Receipt
-Present a prioritized checklist grouped by impact (**Security & Privacy Shield**, **SDK & Intakes**, **Validated Form Config**, **Routing & Connectors**) and close with **What Changed & Where to Check** (`Local files: None`, `BugFence changes: None (read-only audit)`, `Dashboard: <dashboardUrl> → Project setup → Collect / Route / Forms & Settings → Keys / Integrations`, and `Remaining Owner/Admin steps`).
+Present a prioritized checklist grouped by impact (**Security & Privacy Shield**, **SDK & Intakes**, **Validated Form Config**, **Routing & Connectors**) and close with **What Changed & Where to Check** (`Local files: None`, `BugFence changes: None (read-only audit)`, and role-tailored handoff: for `member`, hand off Dashboard edits to an `admin`/`owner`; for `admin`/`owner`, provide direct Dashboard deep links `<dashboardUrl> → Project setup → Collect / Route / Forms & Settings → Keys / Integrations`).
 
 ## MCP Tool & Field Reference
 

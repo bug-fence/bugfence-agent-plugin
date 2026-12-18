@@ -16,8 +16,9 @@
         },
         {
           "name": "BUGFENCE_SECRET_KEY",
-          "title": "Scoped MCP Credential",
-          "description": "Project-scoped MCP key from BugFence Settings -> AI agents (MCP). Grants read-only access by default; never use full-access or admin keys."
+          "title": "Scoped MCP Credential (Optional with Local OAuth)",
+          "description": "Personal MCP Key or Project Service Key from BugFence Settings -> AI agents (MCP). Optional when signed in via local OAuth 2.1 loopback (node <plugin>/dist/mcp-server.js login or bugfence mcp login). Grants read-only access by default; never use full-access or admin keys.",
+          "required": false
         },
         {
           "name": "BUGFENCE_MCP_ENABLE_WRITE",

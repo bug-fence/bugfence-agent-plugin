@@ -1,6 +1,6 @@
 {
   "name": "bugfence",
-  "version": "1.7.0",
+  "version": "1.8.0",
   "description": "Privacy-first visual bug triage, governed UAT rounds, grouped product insights, and proven fix verification over BugFence MCP.",
   "author": "BugFence <support@bug-fence.com>",
   "license": "Apache-2.0",
@@ -12,8 +12,8 @@
       "env": "BUGFENCE_SERVER_URL"
     },
     {
-      "name": "Scoped MCP Credential",
-      "description": "Project-scoped MCP key issued in BugFence Settings -> AI agents (MCP).",
+      "name": "Scoped MCP Credential (Optional with Local OAuth)",
+      "description": "Personal MCP Key or Project Service Key from BugFence Settings -> AI agents (MCP). Optional when signed in via local OAuth 2.1 loopback (node <plugin>/dist/mcp-server.js login or bugfence mcp login).",
       "env": "BUGFENCE_SECRET_KEY",
       "sensitive": true
     },

@@ -8,7 +8,7 @@ description: >-
 
 Verify your active BugFence connection, granted toolsets, and read/write permissions, then assemble a plain-English, 1-screen health pulse (open bugs, recent incidents, active UAT rounds, pending retests, latest releases, and grouped user feedback) honoring `.bugfence/agent-profile.yaml` (`overview.sections`, `overview.incidentWindow`, `project.expectedProjectName`) with **zero mutations or code edits** — and launch your next workflow via a 1-click picker.
 
-> **At a Glance:** 100% read-only (safe on Demo sandboxes, read-only keys, and OAuth Viewers). Changes zero local files and zero BugFence records.
+> **At a Glance:** 100% read-only (safe on Demo sandboxes, read-only keys, Personal MCP Keys, and OAuth Viewers). Changes zero local files and zero BugFence records.
 
 ## Workflow & Decision Flow
 
@@ -29,10 +29,10 @@ flowchart TD
 | :--- | :--- |
 | **Required toolsets** | **None** (`bugfence_status` works even when zero toolsets are granted). |
 | **Optional toolsets** | `issues` (`get_feedback_stats`, `list_incidents`, `list_issues`), `uat` (`list_rounds`), `problems` (`get_problem_pipeline`), `fixloop` (`list_pending_verifications`), `releases` (`list_releases`). Skip ungranted areas or areas omitted from `overview.sections` cleanly and note them. |
-| **Write gate** | **None (100% read-only).** Works identically on Demo sandboxes, read-only keys, and OAuth Viewers. |
+| **Write gate & Role behavior** | **None (100% read-only across `viewer`, `member`, `admin`, and `owner`).** Tailors next-step suggestions to live `User role` and `Access` from `bugfence_status`: `viewer` sees read-only workflows only; `member` sees read + advisory/triage workflows with `admin`/`owner` handoffs for Dashboard config; `admin`/`owner` gets direct Dashboard links while honoring MCP's advisory/triage ceiling. |
 | **MCP Apps** | Optionally open `open_issue_workbench({})`, `open_uat_console({})`, or `open_feedback_hub({})` when the user picks a drill-down area. |
 | **Profile keys (`.bugfence/agent-profile.yaml`)** | `project.{repo,expectedProjectName}`, `interaction.{mode,verbosity,showChangeReceipt}`, `overview.incidentWindow` (`"1h"` \| `"6h"` \| `"24h"` \| `"72h"` \| `"7d"`), `overview.sections` (`issues`, `uat`, `problems`, `fixloop`, `releases`), `defaultEnvironment`, `feedbackFocus.releaseBlockers` |
-| **Deployment Context** | `bugfence_status` reports `deploymentMode` (`cloud` vs. `self_hosted`), `demo`, `dashboardUrl`, `entitlements`, granted toolsets, and effective write mode. |
+| **Deployment Context** | `bugfence_status` reports `User role`, `Auth mode` (`oauth`, `personal_key`, `project_key`), `Access`, `Org MCP policy`, `deploymentMode` (`cloud` vs. `self_hosted`), `demo`, `dashboardUrl`, `entitlements`, and granted toolsets. |
 
 ## Interactive Guided Intake & HITL Checkpoints
 
@@ -40,7 +40,7 @@ Use the host's native structured picker (`ask_question`, `AskUserQuestion`, or e
 
 1. **Unconfigured or wrong project:** If `bugfence_status` reports a setup problem, OR `project.expectedProjectName` in `.bugfence/agent-profile.yaml` does not match the connected project, stop immediately and explain in plain English how to switch credentials or OAuth project in **Settings → AI agents (MCP)**.
 2. **Quiet or brand-new project (interactive picker):** If stats, rounds, releases, and Problems are all empty, offer a 1-click picker: **Onboard SDK/CI & `.bugfence/` profile** (`bugfence-project-setup`), **Audit Dashboard setup** (`bugfence-setup-audit`), **Plan first UAT round** (`bugfence-uat-plan`), or **Switch projects**.
-3. **Next-step launcher (interactive picker):** After showing the 1-screen pulse (and noting whether `.bugfence/agent-profile.yaml` is configured), offer the top 3–4 matching skills in a clickable picker — never start editing code, drafting rounds, or opening a browser without asking.
+3. **Next-step launcher (role-aware interactive picker):** After showing the 1-screen pulse (and noting whether `.bugfence/agent-profile.yaml` is configured), offer the top 3–4 matching skills allowed for the caller's live `User role` and `Access` (for `viewer` or read-only sessions, offer strictly read-only skills such as `bugfence-triage`, `bugfence-release-diff`, `bugfence-release-readiness`, `bugfence-product-feedback`, and chat-only `bugfence-client-brief`, omitting write/setup mutations) — never start editing code, drafting rounds, or opening a browser without asking.
 
 ### Plain-Chat Next-Step Card (Fallback)
 
@@ -57,7 +57,7 @@ nextAction:
 
 ### 1. Verify Connection, Workspace Match & Permissions
 1. Call `bugfence_status({})` and lead with a **2-Line Connection & Workspace Check**:
-   - Active project name, `deploymentMode` (`cloud` vs. `self_hosted`), `demo` read-only status, write mode (read-only vs. advisory writes enabled), and granted vs. ungranted toolsets.
+   - Active project name, `User role`, `Auth mode` (`oauth`, `personal_key`, or `project_key`), `Access` (read-only vs. advisory writes enabled), `Org MCP policy` posture, `deploymentMode` (`cloud` vs. `self_hosted`), `demo` read-only status, and granted vs. ungranted toolsets.
    - Compare against `.bugfence/agent-profile.yaml` (`project.expectedProjectName`, `project.repo`) if present; note cleanly if no `.bugfence/` profile exists yet.
 2. Read `overview.sections`, `overview.incidentWindow`, `defaultEnvironment`, and `feedbackFocus.releaseBlockers` from `.bugfence/agent-profile.yaml` (never reading `.env`).
 

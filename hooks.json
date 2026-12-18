@@ -16,7 +16,7 @@
   "bugfence-uat-host-guard": {
     "PreToolUse": [
       {
-        "matcher": "(create_draft_round|add_checklist_item|navigate|goto|open_page|new_page|open_url|browser_navigate|open_browser_url|navigate_browser|browser_subagent|invoke_subagent|playwright_navigate|puppeteer_navigate|chrome_navigate|run_command|Bash)",
+        "matcher": "(create_draft_round|add_checklist_item|record_repro_baseline|report_verification|navigate|goto|open_page|new_page|open_url|browser_navigate|open_browser_url|navigate_browser|browser_subagent|invoke_subagent|playwright_navigate|puppeteer_navigate|chrome_navigate|WebFetch|web_fetch|fetch_url|read_url_content|run_command|Bash|shell|exec_command|write_file|edit_file|write_to_file|replace_file_content|multi_replace_file_content|Write|Edit|MultiEdit)",
         "hooks": [
           {
             "type": "command",

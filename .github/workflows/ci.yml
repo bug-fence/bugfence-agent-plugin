@@ -177,7 +177,10 @@ jobs:
               runHook("hooks/secret-guard.mjs", JSON.stringify({ hookEventName: "PreToolUse", toolCall: { name: "run_command", args: { cmd: "Bearer " + fakeKey } } })).decision,
               "deny"
             );
-            assert.deepEqual(runHook("hooks/secret-guard.mjs", "{not-json"), {});
+            assert.equal(
+              runHook("hooks/secret-guard.mjs", "{not-json").decision,
+              "deny"
+            );
 
             assert.deepEqual(
               runHook("hooks/uat-host-guard.mjs", JSON.stringify({ hookEventName: "PreToolUse", toolCall: { name: "create_draft_round", args: { scope: { baseUrl: "http://localhost:5173" } } } })),

@@ -37,7 +37,7 @@ flowchart TD
 | :--- | :--- |
 | **Required toolsets** | `issues` (read) |
 | **Optional toolsets** | `releases` (`get_suspect_commits`), `uat` (`list_review_replies` when report belongs to a review round) |
-| **Write gate (optional)** | Investigation is **100% read-only**. Only if the user explicitly asks to save an internal comment, `add_issue_note` / `add_report_note` require `demo: false`, `BUGFENCE_MCP_ENABLE_WRITE=true`, and write authorization. Never edit code or change issue status here. |
+| **Write gate & Role behavior** | Investigation is **100% read-only across all roles**. Inspect `User role`, `Auth mode` (`oauth`, `personal_key`, `project_key`), `Access`, and `Org MCP policy` from `bugfence_status` first: **`viewer`** (or read-only/demo sessions) completes full read-only triage and **skips offering `add_issue_note` / `add_report_note`** (and omits `bugfence-fix-verify` mutations); **`member` / `admin` / `owner`** with `demo: false`, `BUGFENCE_MCP_ENABLE_WRITE=true`, and write access may save an optional internal comment only after explicit verbatim confirmation. Never edit code or change issue status here. |
 | **MCP App, Resources & Prompts** | Side pane: `open_issue_workbench({ issueId? })` · Resources: `bugfence://issue/{id}`, `bugfence://report/{id}` · Bare-MCP prompts: `triage_new_feedback`, `investigate_issue` |
 | **Profile keys (`.bugfence/agent-profile.yaml`)** | `project.{repo,expectedProjectName}`, `interaction.{mode,verbosity,showChangeReceipt}`, `triage.{defaultStatus,defaultSeverity,includeNetworkLog,includeConsoleTail,includeRelatedTraces}`, `defaultEnvironment`, `monorepo.services` |
 | **Deployment Context** | `bugfence_status` reports `deploymentMode` (`cloud` vs. `self_hosted`), `demo`, and `dashboardUrl` (used for Evidence Console links). |
@@ -48,8 +48,8 @@ Honor `interaction.mode` (`guided` | `compact`) and use native structured picker
 
 1. **0 matches returned (interactive picker):** Show active filters and connected project from `bugfence_status`, and offer: broaden filters (`status: "all"`), inspect raw incoming reports via `list_bug_reports`, or verify project credentials.
 2. **Multiple candidate issues/reports (interactive picker):** Present top ranked candidates (`id`, `number`, `title`, `severity`, `status`, `service`) in a clickable picker and optionally toggle `includeConsoleTail` / `includeNetworkLog` (pre-filled from `triage.*`).
-3. **Before saving an optional internal note:** Display the exact verbatim note text (verified PII-scrubbed and secret-free — no emails, cookies, JWTs, or query-string tokens) and require explicit human confirmation before calling `add_issue_note` or `add_report_note`.
-4. **Next-step fork (interactive picker):** Ask before editing code, changing issue status, or drafting external tickets (`bugfence-fix-verify` vs. `bugfence-tracker-handoff` vs. internal note only).
+3. **Before saving an optional internal note (`member`/`admin`/`owner` with write access only):** Skip offering `add_issue_note` or `add_report_note` when `User role` is `viewer`, `Access` is read-only, or `demo: true`. When permitted, display the exact verbatim note text (verified PII-scrubbed and secret-free — no emails, cookies, JWTs, or query-string tokens) and require explicit human confirmation before calling `add_issue_note` or `add_report_note`.
+4. **Next-step fork (role-aware interactive picker):** Ask before editing code, changing issue status, or drafting external tickets — for `viewer`, keep follow-ups read-only (e.g. `bugfence-release-diff`, `bugfence-product-feedback`); for `member`/`admin`/`owner`, offer `bugfence-fix-verify`, `bugfence-tracker-handoff`, or internal note only.
 
 ### Plain-Chat Triage Selection Card (Fallback)
 
@@ -64,7 +64,7 @@ nextAfterReport: none            # none | internal-note | fix-verify | tracker-h
 ## Step-by-Step Execution
 
 ### 1. Preflight & Queue Discovery
-1. Call `bugfence_status` and read `.bugfence/agent-profile.yaml` (if present) for `project.expectedProjectName`, `triage.*`, `defaultEnvironment`, and `monorepo.services` (never reading `.env`). Lead with the **2-Line Connection & Workspace Check**.
+1. Call `bugfence_status` (inspecting `User role`, `Auth mode`, `Access`, `Org MCP policy`, and `demo`) and read `.bugfence/agent-profile.yaml` (if present) for `project.expectedProjectName`, `triage.*`, `defaultEnvironment`, and `monorepo.services` (never reading `.env`). Lead with the **2-Line Connection & Workspace Check**.
 2. When no specific `issueId` or `reportId` was provided, inspect the queue using:
    - `list_issues` (filtered by `triage.defaultStatus`, `severity`, `service`, `environment`, `release`, `label`, `kind`) or `search_issues` for keyword lookup,
    - `list_bug_reports` when the user wants raw individual submissions,
