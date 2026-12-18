@@ -6,6 +6,17 @@ mainAgent: false
 tools:
   - read_file
   - bugfence_status
+  - get_project_setup
+  - get_project_flows
+  - preview_recipe
+  - list_services
+  - list_releases
+  - get_release_diagnostics
+  - get_repository_setup_status
+  - list_incidents
+  - list_issue_facets
+  - list_shared_views
+  - get_feedback_stats
   - list_rounds
   - get_round
   - get_round_checklist

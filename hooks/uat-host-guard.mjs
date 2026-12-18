@@ -1,26 +1,66 @@
 #!/usr/bin/env node
 /**
  * PreToolUse production-host safety guardrail for autonomous BugFence UAT workflows.
- * Blocks automated UAT round drafting or browser navigation targeting non-local/production
- * origins unless explicitly allowlisted via BUGFENCE_ALLOWED_UAT_HOSTS or `.bugfence/agent-profile.yaml`.
- * Always exits 0 and fails open cleanly on malformed payloads.
+ * Blocks automated UAT round drafting, browser navigation, or shell test runs targeting
+ * non-local/production origins unless explicitly allowlisted via BUGFENCE_ALLOWED_UAT_HOSTS
+ * or `.bugfence/agent-profile.yaml` (walking parent directories in monorepos).
+ * Emits Antigravity protojson or Claude Code hookSpecificOutput deny JSON and always exits 0.
  */
 
 import fs from 'node:fs';
 import path from 'node:path';
 
-const GUARDED_TOOL = /(?:create_draft_round|add_checklist_item|(?:^|[_.:/-])(?:navigate|goto|open_page|new_page|open_url|browser_navigate))$/i;
-const SAFE_HOST_PATTERN = /^(?:localhost|127\.\d+\.\d+\.\d+|\[?::1\]?|0\.0\.0\.0|[^.]+\.local|[^.]+\.localhost|(?:[^.]+\.)*(?:staging|stage|preview|dev|qa|sandbox|test)\.[^.]+(?:\.[^.]+)*|demo\.bug-fence\.com|docs\.bug-fence\.com)$/i;
+const GUARDED_TOOL = /(?:create_draft_round|add_checklist_item|(?:^|[_.:/-])(?:navigate|goto|open_page|new_page|open_url|browser_navigate|open_browser_url|navigate_browser|browser_subagent|playwright_navigate|puppeteer_navigate|chrome_navigate))$/i;
+const SHELL_TOOL = /(?:^|[_.:/-])(?:run_command|bash|shell|exec_command)$/i;
+const BROWSER_SUBAGENT_TOOL = /(?:^|[_.:/-])browser_subagent$/i;
+const SAFE_HOST_PATTERN = /^(?:localhost|127\.\d+\.\d+\.\d+|\[?::1\]?|0\.0\.0\.0|[^.]+\.local|[^.]+\.localhost|(?:[^.]+\.)*(?:staging|stage|preview|dev|qa|sandbox|test)\.[^.]+\.[^.]+|demo\.bug-fence\.com|docs\.bug-fence\.com)$/i;
+const SECOND_LEVEL_PUBLIC_SUFFIX = /^(?:co|com|org|net|gov|ac|edu)\.[a-z]{2}$/i;
+const URL_IN_TEXT_RE = /https?:\/\/[^\s"'`<>)\]]+/gi;
+const SHELL_TARGET_URL_RE = /\b(?:BUGFENCE_TARGET_URL|STAGING_URL)\s*=\s*["']?(https?:\/\/[^\s"'`;&|]+)/gi;
+
+function isSafeAllowlistHost(host) {
+  if (!host || host === '*') return false;
+  if (host.startsWith('*.')) {
+    const rest = host.slice(2);
+    const parts = rest.split('.').filter(Boolean);
+    if (parts.length < 2) return false;
+    if (parts.length === 2 && SECOND_LEVEL_PUBLIC_SUFFIX.test(rest)) return false;
+    return true;
+  }
+  return true;
+}
 
 function parseHostEntry(raw) {
   const trimmed = String(raw || '').trim().replace(/^["']|["']$/g, '');
   if (!trimmed) return null;
-  try {
-    const parsed = /^https?:\/\//i.test(trimmed) ? new URL(trimmed) : new URL(`https://${trimmed}`);
-    return parsed.hostname.toLowerCase();
-  } catch {
-    return trimmed.toLowerCase();
+  let host = trimmed.toLowerCase();
+  if (!host.startsWith('*.')) {
+    try {
+      const parsed = /^https?:\/\//i.test(trimmed) ? new URL(trimmed) : new URL(`https://${trimmed}`);
+      host = parsed.hostname.toLowerCase();
+    } catch {
+      host = trimmed.toLowerCase();
+    }
   }
+  return isSafeAllowlistHost(host) ? host : null;
+}
+
+function collectCandidateRoots(cwd) {
+  const roots = [];
+  const seen = new Set();
+  for (const start of [cwd, process.cwd()].filter(Boolean)) {
+    let dir = path.resolve(String(start));
+    for (let depth = 0; depth < 10; depth++) {
+      if (!seen.has(dir)) {
+        seen.add(dir);
+        roots.push(dir);
+      }
+      const parent = path.dirname(dir);
+      if (parent === dir) break;
+      dir = parent;
+    }
+  }
+  return roots;
 }
 
 function loadAllowlist(cwd) {
@@ -30,8 +70,7 @@ function loadAllowlist(cwd) {
     const host = parseHostEntry(item);
     if (host) hosts.add(host);
   }
-  const profileRoots = [cwd, process.cwd()].filter(Boolean);
-  for (const root of profileRoots) {
+  for (const root of collectCandidateRoots(cwd)) {
     const profilePath = path.join(root, '.bugfence', 'agent-profile.yaml');
     try {
       if (!fs.existsSync(profilePath)) continue;
@@ -86,14 +125,50 @@ function hostAllowed(hostname, allowlist) {
 function extractTargetUrls(toolName, args) {
   const urls = [];
   if (!args || typeof args !== 'object') return urls;
+  if (SHELL_TOOL.test(toolName)) {
+    const cmd = String(args.CommandLine ?? args.command ?? args.cmd ?? '');
+    let match;
+    SHELL_TARGET_URL_RE.lastIndex = 0;
+    while ((match = SHELL_TARGET_URL_RE.exec(cmd)) !== null) {
+      urls.push(match[1]);
+    }
+    return urls;
+  }
   if (/create_draft_round$/i.test(toolName)) {
     const baseUrl = args.scope && typeof args.scope === 'object' ? args.scope.baseUrl : undefined;
     if (typeof baseUrl === 'string') urls.push(baseUrl);
   }
-  for (const key of ['url', 'targetUrl', 'href']) {
+  for (const key of ['url', 'targetUrl', 'href', 'uri', 'pageUrl', 'startUrl', 'address', 'StartingUrl']) {
     if (typeof args[key] === 'string') urls.push(args[key]);
   }
+  if (BROWSER_SUBAGENT_TOOL.test(toolName)) {
+    for (const key of ['Task', 'task', 'Prompt', 'prompt']) {
+      if (typeof args[key] === 'string') {
+        const found = args[key].match(URL_IN_TEXT_RE) || [];
+        urls.push(...found);
+      }
+    }
+  }
   return urls;
+}
+
+function isClaudeCodePayload(payload) {
+  return Boolean(payload && typeof payload === 'object' && !payload.toolCall && (
+    typeof payload.tool_name === 'string' || payload.hook_event_name === 'PreToolUse'
+  ));
+}
+
+function denyPayload(claudeCode, reason) {
+  if (claudeCode) {
+    return {
+      hookSpecificOutput: {
+        hookEventName: 'PreToolUse',
+        permissionDecision: 'deny',
+        permissionDecisionReason: reason
+      }
+    };
+  }
+  return { decision: 'deny', reason };
 }
 
 function writeOut(obj) {
@@ -113,7 +188,7 @@ process.stdin.on('end', () => {
     }
     const payload = JSON.parse(raw);
     const toolName = String(payload?.toolCall?.name ?? payload?.tool_name ?? '');
-    if (!GUARDED_TOOL.test(toolName)) {
+    if (!GUARDED_TOOL.test(toolName) && !SHELL_TOOL.test(toolName)) {
       writeOut({});
       return;
     }
@@ -133,10 +208,8 @@ process.stdin.on('end', () => {
       }
       if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') continue;
       if (!hostAllowed(parsed.hostname, allowlist)) {
-        writeOut({
-          decision: 'deny',
-          reason: `BugFence UAT host guard blocked automated UAT action targeting "${parsed.hostname}". Add this host to allowedUatHosts in .bugfence/agent-profile.yaml or BUGFENCE_ALLOWED_UAT_HOSTS if testing it is explicitly approved.`
-        });
+        const reason = `BugFence UAT host guard blocked automated UAT action targeting "${parsed.hostname}". Add this host to allowedUatHosts in .bugfence/agent-profile.yaml or BUGFENCE_ALLOWED_UAT_HOSTS if testing it is explicitly approved.`;
+        writeOut(denyPayload(isClaudeCodePayload(payload), reason));
         return;
       }
     }

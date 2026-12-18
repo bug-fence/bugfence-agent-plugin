@@ -1,13 +1,18 @@
 #!/usr/bin/env node
 /**
  * PreToolUse secret guardrail for the BugFence Agent Plugin.
- * Reads camelCase protojson on stdin, inspects toolCall.args for accidental credential,
- * token, JWT, private key, or DB-password exposure, and emits strict protojson on stdout.
- * Always exits 0 and fails open cleanly on malformed input or benign tool calls.
+ * Reads Antigravity camelCase protojson or Claude Code hook JSON on stdin,
+ * inspects tool arguments for accidental credential, token, JWT, private key,
+ * companion-MCP token, or DB-password exposure, and emits host-native deny JSON.
+ * Always exits 0; scans truncated oversized payloads fail-closed and fails open on malformed small inputs.
  */
 
 const SECRET_PREFIX = `${'s'}k_`;
-const BROWSER_NAV_TOOL = /(?:^|[_.:/-])(?:navigate|goto|open_page|new_page|open_url|browser_navigate|open_browser_url|navigate_browser|browser_subagent)$/i;
+const PUBLIC_PREFIX = `${'p'}k_`;
+const MAX_STDIN_BYTES = 2 * 1024 * 1024;
+const BROWSER_NAV_TOOL = /(?:^|[_.:/-])(?:navigate|goto|open_page|new_page|open_url|browser_navigate|open_browser_url|navigate_browser|browser_subagent|playwright_navigate|puppeteer_navigate|chrome_navigate)$/i;
+const FILE_WRITE_TOOL = /(?:^|[_.:/-])(?:write_file|edit_file|write_to_file|replace_file_content|multi_replace_file_content|write|edit|multiedit)$/i;
+const PROFILE_PATH_RE = /(?:^|[/\\])\.bugfence[/\\]agent-profile\.ya?ml$/i;
 
 const ALWAYS_BLOCK_RULES = [
   {
@@ -27,8 +32,12 @@ const ALWAYS_BLOCK_RULES = [
     pattern: /\bvg_[A-Za-z0-9_-]{20,}/
   },
   {
-    label: 'BugFence server key assignment',
-    pattern: /\bBUGFENCE_(?:MASTER|ADMIN|SECRET|ENTERPRISE|SESSION|INTEGRATIONS)_KEY\s*[:=]\s*["']?(?!<|\$\{)[A-Za-z0-9._-]{12,}/
+    label: 'BugFence server or signing secret assignment',
+    pattern: /\bBUGFENCE_(?:MASTER|ADMIN|SECRET|ENTERPRISE|SESSION|INTEGRATIONS|SIGNING|IDENTITY|WEBHOOK|GITHUB_APP_PRIVATE|GITHUB_APP_CLIENT|GITHUB_APP_WEBHOOK)_(?:KEY|SECRET)\s*[:=]\s*["']?(?!<|\$\{)[A-Za-z0-9._+/=-]{12,}/
+  },
+  {
+    label: 'BugFence review code environment assignment',
+    pattern: /\bBUGFENCE_REVIEW_CODE\s*[:=]\s*["']?(?!<|\$\{)[A-Za-z0-9._-]{8,}/
   },
   {
     label: 'BugFence enterprise license key',
@@ -47,8 +56,36 @@ const ALWAYS_BLOCK_RULES = [
     pattern: /-----BEGIN [A-Z ]*PRIVATE KEY-----/
   },
   {
-    label: 'GitHub personal access token',
-    pattern: /\b(?:ghp_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,})\b/
+    label: 'GitHub access token',
+    pattern: /\b(?:gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,})\b/
+  },
+  {
+    label: 'GitLab personal access token',
+    pattern: /\bglpat-[A-Za-z0-9_-]{20,}\b/
+  },
+  {
+    label: 'Slack token or incoming webhook URL',
+    pattern: /\b(?:xox[baprs]-[A-Za-z0-9-]{10,}|xapp-[0-9]+-[A-Za-z0-9-]{10,})\b|https:\/\/hooks\.slack(?:-gov)?\.com\/services\/T[A-Z0-9]+\/B[A-Z0-9]+\/[A-Za-z0-9]+/i
+  },
+  {
+    label: 'Discord or Microsoft Teams incoming webhook URL',
+    pattern: /https:\/\/(?:discord(?:app)?\.com\/api\/webhooks\/\d+\/[A-Za-z0-9_-]{20,}|[A-Za-z0-9.-]+\.webhook\.office\.com\/webhookb2\/[A-Za-z0-9@._/-]{20,})/i
+  },
+  {
+    label: 'Linear API or OAuth token',
+    pattern: /\b(?:lin_api_|lin_oauth_)[A-Za-z0-9_-]{20,}\b/
+  },
+  {
+    label: 'Atlassian or Jira API token',
+    pattern: /\bATATT3x[A-Za-z0-9_=-]{20,}\b/
+  },
+  {
+    label: 'Sentry auth token',
+    pattern: /\bsntr(?:ys|yu)_[A-Za-z0-9_-]{20,}\b/
+  },
+  {
+    label: 'package registry auth token',
+    pattern: /\bnpm_[A-Za-z0-9]{30,}\b|(?:^|[\r\n])\s*(?:\/\/[^\s:]+:)?_authToken\s*=\s*["']?(?!<|\$\{)[A-Za-z0-9._-]{16,}/m
   },
   {
     label: 'AWS access key id',
@@ -68,7 +105,17 @@ const ALWAYS_BLOCK_RULES = [
   },
   {
     label: 'Bearer secret credential',
-    pattern: new RegExp(`\\bBearer\\s+${SECRET_PREFIX}(?:ci|live|test)_[A-Za-z0-9_-]{8,}`, 'i')
+    pattern: new RegExp(
+      `\\bBearer\\s+(?!<|\\$\\{)(?:${SECRET_PREFIX}(?:ci|live|test)_[A-Za-z0-9_-]{8,}|bf_[a-z]+_[A-Za-z0-9._-]{8,}|gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|xox[baprs]-[A-Za-z0-9-]{10,}|lin_api_[A-Za-z0-9_-]{20,}|sntr(?:ys|yu)_[A-Za-z0-9_-]{20,})`,
+      'i'
+    )
+  },
+  {
+    label: 'secret exposed via public frontend env variable',
+    pattern: new RegExp(
+      `\\b(?:VITE|NEXT_PUBLIC|REACT_APP|PUBLIC)_BUGFENCE_(?:SECRET|ADMIN|MASTER|SIGNING|IDENTITY)_KEY\\s*[:=]|\\b(?:VITE|NEXT_PUBLIC|REACT_APP|PUBLIC)_[A-Z0-9_]*\\s*[:=]\\s*["']?${SECRET_PREFIX}(?:ci|live|test)_[A-Za-z0-9_-]{8,}`,
+      'i'
+    )
   }
 ];
 
@@ -76,6 +123,17 @@ const HASH_REVIEW_CODE_RULE = {
   label: 'Agent QA review code outside browser navigation',
   pattern: /#bugfence_review=(?!<|\$\{)[A-Za-z0-9._-]{8,}/i
 };
+
+const PROFILE_FILE_RULES = [
+  {
+    label: 'BugFence project key inside .bugfence/agent-profile.yaml',
+    pattern: new RegExp(`\\b${PUBLIC_PREFIX}(?:live|test)_[A-Za-z0-9_-]{8,}`)
+  },
+  {
+    label: 'webhook URL inside .bugfence/agent-profile.yaml',
+    pattern: /https?:\/\/[^\s"'`]*webhook[^\s"'`]*/i
+  }
+];
 
 function collectStrings(value, out, depth = 0) {
   if (depth > 12 || value == null) return;
@@ -92,19 +150,57 @@ function collectStrings(value, out, depth = 0) {
   }
 }
 
+function resolveTargetPath(args) {
+  if (!args || typeof args !== 'object') return '';
+  for (const key of ['Path', 'path', 'file_path', 'TargetFile', 'filePath']) {
+    if (typeof args[key] === 'string' && args[key].trim()) return args[key].trim();
+  }
+  return '';
+}
+
+function scanText(text, rules) {
+  for (const rule of rules) {
+    if (rule.pattern.test(text)) return rule.label;
+  }
+  return null;
+}
+
 function findLeak(toolName, args) {
   const strings = [];
   collectStrings(args, strings);
   const allowHashReviewCode = typeof toolName === 'string' && BROWSER_NAV_TOOL.test(toolName);
+  const isProfileWrite = typeof toolName === 'string' && FILE_WRITE_TOOL.test(toolName) && PROFILE_PATH_RE.test(resolveTargetPath(args));
   for (const text of strings) {
-    for (const rule of ALWAYS_BLOCK_RULES) {
-      if (rule.pattern.test(text)) return rule.label;
-    }
+    const match = scanText(text, ALWAYS_BLOCK_RULES);
+    if (match) return match;
     if (!allowHashReviewCode && HASH_REVIEW_CODE_RULE.pattern.test(text)) {
       return HASH_REVIEW_CODE_RULE.label;
     }
+    if (isProfileWrite) {
+      const profileMatch = scanText(text, PROFILE_FILE_RULES);
+      if (profileMatch) return profileMatch;
+    }
   }
   return null;
+}
+
+function isClaudeCodePayload(payload) {
+  return Boolean(payload && typeof payload === 'object' && !payload.toolCall && (
+    typeof payload.tool_name === 'string' || payload.hook_event_name === 'PreToolUse'
+  ));
+}
+
+function denyPayload(claudeCode, reason) {
+  if (claudeCode) {
+    return {
+      hookSpecificOutput: {
+        hookEventName: 'PreToolUse',
+        permissionDecision: 'deny',
+        permissionDecisionReason: reason
+      }
+    };
+  }
+  return { decision: 'deny', reason };
 }
 
 function writeOut(obj) {
@@ -112,9 +208,18 @@ function writeOut(obj) {
 }
 
 let raw = '';
+let truncated = false;
 process.stdin.setEncoding('utf8');
 process.stdin.on('data', chunk => {
-  if (raw.length < 2 * 1024 * 1024) raw += chunk;
+  if (raw.length < MAX_STDIN_BYTES) {
+    raw += chunk;
+    if (raw.length > MAX_STDIN_BYTES) {
+      raw = raw.slice(0, MAX_STDIN_BYTES);
+      truncated = true;
+    }
+  } else {
+    truncated = true;
+  }
 });
 process.stdin.on('end', () => {
   try {
@@ -127,14 +232,20 @@ process.stdin.on('end', () => {
     const args = payload?.toolCall?.args ?? payload?.tool_input;
     const leak = args !== undefined ? findLeak(toolName, args) : null;
     if (leak) {
-      writeOut({
-        decision: 'deny',
-        reason: `BugFence secret guard blocked potential ${leak} exposure in tool arguments. Store credentials in environment variables or plugin setup variables, and pass #bugfence_review codes only to browser navigation.`
-      });
+      const reason = `BugFence secret guard blocked potential ${leak} exposure in tool arguments. Store credentials in environment variables or plugin setup variables, keep .bugfence/agent-profile.yaml secret-free, and pass #bugfence_review codes only to browser navigation.`;
+      writeOut(denyPayload(isClaudeCodePayload(payload), reason));
       return;
     }
     writeOut({});
   } catch {
+    if (truncated) {
+      const rawLeak = scanText(raw, ALWAYS_BLOCK_RULES);
+      if (rawLeak) {
+        const claudeLike = /"tool_name"\s*:|"hook_event_name"\s*:\s*"PreToolUse"/.test(raw);
+        writeOut(denyPayload(claudeLike, `BugFence secret guard blocked potential ${rawLeak} exposure in oversized tool payload.`));
+        return;
+      }
+    }
     writeOut({});
   }
 });

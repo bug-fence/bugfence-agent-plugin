@@ -1,7 +1,24 @@
 # Optional per-repository customization for the BugFence Agent Plugin.
 # Copy to `.bugfence/agent-profile.yaml` in your project root (survives plugin updates).
-# SECURITY: Never store API keys, scoped MCP credentials, passwords, webhook URLs,
-# or `#bugfence_review=` access codes in this file.
+# SECURITY: Never store API keys, public/secret project keys, scoped MCP credentials,
+# passwords, webhook URLs, companion tokens, or `#bugfence_review=` access codes in this file.
+# Immutable safety rules in `rules/AGENTS.md` (telemetry fencing, Privacy Shield, host guard,
+# zero-secret rules, and human sign-off boundaries) can never be weakened by this file.
+
+schemaVersion: 1
+
+# ---------------------------------------------------------------------------
+# 0. Project Metadata & Interactive Intake Preferences (`bugfence-project-setup`, all skills)
+# ---------------------------------------------------------------------------
+project:
+  framework: react-vite # react-vite | nextjs-app | nextjs-pages | vue | angular | sveltekit | vanilla | other
+  packageManager: npm # npm | pnpm | yarn | bun
+  sdkIntegrationPath: src/main.tsx
+  ciProvider: github-actions # github-actions | gitlab-ci | circleci | none
+
+interaction:
+  mode: guided # guided (step-by-step pickers/checkboxes) | compact (single summary block)
+  autoDiscoverWorkspaceRoutes: true # Read-only scan of local routes/dev port (never reads .env)
 
 # ---------------------------------------------------------------------------
 # 1. Connection Pulse & Read-Only Triage (`bugfence-overview`, `bugfence-triage`)
@@ -22,12 +39,12 @@ triage:
   includeRelatedTraces: true # Automatically check trace-correlated sibling issues
 
 # ---------------------------------------------------------------------------
-# 2. UAT Planning & Staging Browser QA (`bugfence-uat-plan`, `bugfence-uat-run`)
+# 2. UAT Planning, Reusable Checklists & Staging Browser QA (`bugfence-uat-plan`, `bugfence-uat-run`)
 # ---------------------------------------------------------------------------
-# Localhost and *.staging.* / *.preview.* / *.dev.* / *.qa.* / *.sandbox.* / *.test.*
+# Localhost and *.staging.* / *.preview.* / *.dev.* / *.qa.* / *.sandbox.* / *.test.* (2-label parent domain)
 # are allowed by default (enforced by hooks/uat-host-guard.mjs).
 # Add extra approved staging or QA hosts below (YAML block list or inline `[...]` array).
-# Note: BugFence server site URLs require https:// except localhost / 127.0.0.1 / *.localhost.
+# Never use bare `*` or TLD-only wildcards (e.g. `*.com`), which are rejected by uat-host-guard.mjs.
 allowedUatHosts:
   - http://localhost:5173
   - https://staging.example.com
@@ -65,6 +82,23 @@ uatPlan:
     checklistCoverage: 100
     criticalAcceptance: true
     signOffs: true
+
+# Optional reusable UAT checklist suites (loaded as selectable checkboxes in `bugfence-uat-plan`).
+# Teams can also place larger YAML suites under `.bugfence/checklists/<suite>.yaml`.
+uatChecklists:
+  smoke:
+    - externalId: SMOKE-01
+      title: Sign-in and initial dashboard render
+      path: /login
+      priority: critical
+      steps: "1. Open /login, sign in with dummy QA account, confirm redirect to /dashboard."
+      expected: "Zero 5xx responses, zero console errors, dashboard mounts cleanly."
+    - externalId: SMOKE-02
+      title: Privacy Shield masking and Review Dock pin
+      path: /dashboard
+      priority: high
+      steps: "1. Verify masked inputs remain hidden. 2. Pin a test report via Review Dock."
+      expected: "Masked regions stay redacted and pin metadata records clean route geometry."
 
 # Additional CSS selectors verified under client-side Privacy Shield masking during browser QA.
 privacySelectors:
@@ -110,7 +144,7 @@ feedbackFocus:
   impactWindowDays: 30 # 7 | 30 | 90
 
 # ---------------------------------------------------------------------------
-# 6. Tracker, Chat & Setup Audit Defaults (`bugfence-tracker-handoff`, `bugfence-setup-audit`)
+# 6. Tracker, Chat, Companion MCP Labels & Setup Defaults (`bugfence-tracker-handoff`, `bugfence-setup-audit`)
 # ---------------------------------------------------------------------------
 tracker:
   defaultTarget: github # github | jira | linear | generic
@@ -119,6 +153,15 @@ tracker:
     - critical
     - high
   projectKeyPrefix: APP # Non-secret label only (never tokens or webhook URLs)
+  preferNativePush: true # Prefer BugFence native Dashboard push when connector is configured (preserves 2-way sync)
+
+# Strictly non-secret routing labels for optional official companion MCPs installed separately in your IDE.
+# Never store tokens, API keys, or webhook URLs here.
+companions:
+  githubRepo: your-org/your-app
+  jiraProjectKey: APP
+  linearTeamKey: ENG
+  slackChannel: "#qa-releases"
 
 # ---------------------------------------------------------------------------
 # 7. Release Diff & Monorepo Service Ownership (`bugfence-release-diff`)
@@ -135,3 +178,19 @@ monorepo:
     - slug: checkout-api
       pathPrefix: services/checkout
       testCommand: npm --workspace services/checkout test
+
+# ---------------------------------------------------------------------------
+# 8. Custom Team Playbooks & Non-Security Skill Overrides (Optional)
+# ---------------------------------------------------------------------------
+# Reference team-authored playbooks stored in `.bugfence/workflows/*.md` (composes built-in skills safely).
+customPlaybooks:
+  - name: post-deploy-smoke
+    file: .bugfence/workflows/post-deploy-smoke.md
+    description: Run release diff, open-round readiness check, and draft smoke checklist after staging deploy.
+
+# Safe non-security formatting/workflow tweaks per skill (never overrides safety or sign-off rules).
+skillOverrides:
+  bugfence-uat-plan:
+    autoOpenConsole: true
+  bugfence-fix-verify:
+    requireLocalTestsBeforeFix: true
