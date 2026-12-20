@@ -1,6 +1,6 @@
 {
   "name": "bugfence",
-  "version": "1.8.0",
+  "version": "1.9.0",
   "description": "Privacy-first visual bug triage, governed UAT rounds, grouped product insights, and proven fix verification over BugFence MCP.",
   "author": "BugFence <support@bug-fence.com>",
   "license": "Apache-2.0",

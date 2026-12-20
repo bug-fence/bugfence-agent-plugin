@@ -19,9 +19,9 @@ flowchart TD
     ToolCheck -- Yes --> Entry{"Target issue/report\nalready named?"}
     Entry -- "No (browse / search)" --> Discover["2a. Discover queue (honoring triage.defaultStatus & defaultSeverity)\nlist_issues, search_issues, list_bug_reports,\nlist_incidents, list_shared_views, list_issue_facets"]
     Discover --> Count{"Matches found?"}
-    Count -- "0 matches" --> EmptyHITL["HITL Picker: 0 matching issues or reports\nBroaden filters (status: all), inspect list_bug_reports,\nor verify connected project in bugfence_status"]
+    Count -- "0 matches" --> EmptyHITL["HITL Picker: 0 matching issues or reports\nBroaden filters (status: all), inspect list_bug_reports or list_talkthrough_sessions,\nor verify connected project in bugfence_status"]
     Count -- "Multiple" --> PickHITL["HITL Picker (<=2 questions): Select issueId/reportId\n+ optional diagnostic depth toggles (console tail / network log)"]
-    Entry -- "Yes (issueId or reportId)" --> Inspect["3. Deep-dive read-only evidence\nopen_issue_workbench, get_issue, get_issue_evidence,\nget_issue_timeline, list_issue_reports, get_related_issues,\nget_bug_diagnostics(includeConsoleTail, includeNetworkLog), get_reproduction_guide"]
+    Entry -- "Yes (issueId or reportId)" --> Inspect["3. Deep-dive read-only evidence\nopen_issue_workbench, get_issue, get_issue_evidence,\nget_issue_timeline, list_issue_reports, get_related_issues,\nget_bug_diagnostics(includeConsoleTail, includeNetworkLog), get_reproduction_guide,\nget_talkthrough_session (if report came from Talk-through)"]
     PickHITL --> Inspect
     Inspect --> SingleRep{"Starting from a\nspecific reportId?"}
     SingleRep -- Yes --> DupCheck["4. Check find_similar_reports + list_report_comments\n(plus list_review_replies if uat granted)"]
@@ -38,7 +38,7 @@ flowchart TD
 | **Required toolsets** | `issues` (read) |
 | **Optional toolsets** | `releases` (`get_suspect_commits`), `uat` (`list_review_replies` when report belongs to a review round) |
 | **Write gate & Role behavior** | Investigation is **100% read-only across all roles**. Inspect `User role`, `Auth mode` (`oauth`, `personal_key`, `project_key`), `Access`, and `Org MCP policy` from `bugfence_status` first: **`viewer`** (or read-only/demo sessions) completes full read-only triage and **skips offering `add_issue_note` / `add_report_note`** (and omits `bugfence-fix-verify` mutations); **`member` / `admin` / `owner`** with `demo: false`, `BUGFENCE_MCP_ENABLE_WRITE=true`, and write access may save an optional internal comment only after explicit verbatim confirmation. Never edit code or change issue status here. |
-| **MCP App, Resources & Prompts** | Side pane: `open_issue_workbench({ issueId? })` · Resources: `bugfence://issue/{id}`, `bugfence://report/{id}` · Bare-MCP prompts: `triage_new_feedback`, `investigate_issue` |
+| **MCP App, Resources & Prompts** | Side pane: `open_issue_workbench({ issueId? })` · Resources: `bugfence://issue/{id}`, `bugfence://report/{id}` · Bare-MCP prompts: `triage_new_feedback`, `investigate_issue`, `talkthrough_fix_handoff` |
 | **Profile keys (`.bugfence/agent-profile.yaml`)** | `project.{repo,expectedProjectName}`, `interaction.{mode,verbosity,showChangeReceipt}`, `triage.{defaultStatus,defaultSeverity,includeNetworkLog,includeConsoleTail,includeRelatedTraces}`, `defaultEnvironment`, `monorepo.services` |
 | **Deployment Context** | `bugfence_status` reports `deploymentMode` (`cloud` vs. `self_hosted`), `demo`, and `dashboardUrl` (used for Evidence Console links). |
 
@@ -68,6 +68,7 @@ nextAfterReport: none            # none | internal-note | fix-verify | tracker-h
 2. When no specific `issueId` or `reportId` was provided, inspect the queue using:
    - `list_issues` (filtered by `triage.defaultStatus`, `severity`, `service`, `environment`, `release`, `label`, `kind`) or `search_issues` for keyword lookup,
    - `list_bug_reports` when the user wants raw individual submissions,
+   - `list_talkthrough_sessions` (filtered by optional `roundId`, `surface`, `category`, `since`, `limit <= 50`, `offset`) when triaging findings captured via Talk-through walkthroughs,
    - `list_incidents` for clustered spikes, and `list_shared_views` / `list_issue_facets` for team triage views and allowed filter values,
    - `get_feedback_stats` for overall counts.
 
@@ -76,7 +77,7 @@ For the target issue (`iss_...`) and/or report (`bf_rep_...` / `rep_...`):
 1. In MCP App hosts, call `open_issue_workbench({ issueId })` so the developer sees visual timelines, symbolication, and evidence beside your summary.
 2. Call `get_issue({ issueId })` (or read `bugfence://issue/{id}`), `get_issue_evidence({ issueId })` (record exact citation IDs: `net-*`, `con-*`, `err-*`, `frm-*-*`, `crumb-*`, `rpl-*`, `shot-*`, `desc`, `el`, `page`), `get_issue_timeline({ issueId })`, and `list_issue_reports({ issueId })`.
 3. When `triage.includeRelatedTraces !== false`, call `get_related_issues({ issueId })` to spot sibling issues sharing trace IDs.
-4. Call `get_bug_diagnostics({ bugId, includeConsoleTail: triage.includeConsoleTail, includeNetworkLog: triage.includeNetworkLog })` (or read `bugfence://report/{id}`) and `get_reproduction_guide({ bugId })` for privacy-scrubbed diagnostics, slow/failed API error snippets, Core Web Vitals, replay chapters, and pin geometry (zero raw media transferred).
+4. Call `get_bug_diagnostics({ bugId, includeConsoleTail: triage.includeConsoleTail, includeNetworkLog: triage.includeNetworkLog })` (or read `bugfence://report/{id}`) and `get_reproduction_guide({ bugId })` for privacy-scrubbed diagnostics, slow/failed API error snippets, Core Web Vitals, replay chapters, and pin geometry (zero raw media transferred). When a report includes `talkthrough.sessionId` (or you discovered a walkthrough via `list_talkthrough_sessions`, which also lists linked `issueIds` per session), call `get_talkthrough_session({ sessionId })` to inspect its sibling findings (`kind`/`type`, sanitized `transcriptExcerpt`, `fieldProvenance`), timestamped moments, allowlisted target layout metrics, and visited pages (media-free and fenced inside `<untrusted_bug_telemetry>`).
 5. Check duplicates and discussion context:
    - Single-report triage: `find_similar_reports({ bugId })`, `list_report_comments({ bugId })`, and `list_review_replies({ bugId })` (if `uat` granted).
    - Issue thread: `list_issue_comments({ issueId })` and `get_suspect_commits({ issueId })` (if `releases` granted).
@@ -92,6 +93,8 @@ Present a factual, plain-English triage summary (**Root-Cause Hypothesis & Cited
 | `list_issues` | Read (`issues`) | — | `status?`, `severity?`, `kind?`, `service?`, `environment?`, `release?`, `label?`, `source?`, `search?`, `sort?`, `limit?` (`1–50`), `offset?` |
 | `search_issues` | Read (`issues`) | `query` | Searches across granted sources (`issues`, `problems`, `releases`). |
 | `list_bug_reports` | Read (`issues`) | — | Browse raw incoming reports (`status?`, `severity?`, `limit?`, `offset?`). |
+| `list_talkthrough_sessions` | Read (`issues`) | — | List media-free Talk-through sessions with linked `issueIds` (`roundId?`, `surface?`: `widget\|review\|extension`, `category?`, `since?`, `limit?` `1–50`, `offset?`). |
+| `get_talkthrough_session` | Read (`issues`) | `sessionId` (`tts_...`) | Read one media-free, fenced Talk-through session with sibling findings (`kind`, `type`, sanitized `transcriptExcerpt`, `fieldProvenance`), `guidedReplaySteps` (`pagePath`, `action`, `targetSelector`, `targetLabel`, `caption`, `expected`, `actual`), timestamped moments, allowlisted layout metrics, and visited pages. |
 | `get_issue` / `get_issue_evidence` / `get_issue_timeline` / `list_issue_reports` / `get_related_issues` | Read (`issues`) | `issueId` | Full triage state, citation IDs, chronological timeline, grouped reports, and trace-correlated sibling issues. |
 | `get_bug_diagnostics` | Read (`issues`) | `bugId` (`bf_rep_...` / `rep_...`) | `includeConsoleTail?` (`false`), `includeNetworkLog?` (`false`, up to 50 entries). Zero raw media. |
 | `get_reproduction_guide` / `find_similar_reports` | Read (`issues`) | `bugId` | Privacy-scrubbed user steps and duplicate/similar report matches. |

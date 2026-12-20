@@ -1,6 +1,6 @@
 {
   "name": "bugfence",
-  "version": "1.8.0",
+  "version": "1.9.0",
   "description": "Privacy-first visual bug triage, governed UAT rounds, grouped product insights, and proven fix verification for AI coding agents over BugFence MCP.",
   "author": {
     "name": "BugFence",
