@@ -5729,7 +5729,7 @@ ${MCP_APP_CSP_META_TAG}
     }
   }
 
-  initMcpAppBridge('bugfence-uat-console', '1.9.0', {
+  initMcpAppBridge('bugfence-uat-console', '1.9.1', {
     onToolInput: function () { loading = true; render(); },
     onToolResult: function (next) {
       loading = false;
@@ -5941,7 +5941,7 @@ ${MCP_APP_CSP_META_TAG}
     }
   }
 
-  initMcpAppBridge('bugfence-feedback-hub', '1.9.0', {
+  initMcpAppBridge('bugfence-feedback-hub', '1.9.1', {
     onToolInput: function () { loading = true; render(); },
     onToolResult: function (next) {
       loading = false;
@@ -6493,7 +6493,7 @@ ${MCP_APP_CSP_META_TAG}
     }
   }
 
-  initMcpAppBridge('bugfence-issue-workbench', '1.9.0', {
+  initMcpAppBridge('bugfence-issue-workbench', '1.9.1', {
     onToolInput: function () { loading = true; render(); },
     onToolResult: function (next) {
       loading = false;
@@ -7746,7 +7746,7 @@ var TALKTHROUGH_LIMITS = {
   maxVisionBodyBytes: 1600 * 1024,
   maxTranscribeBodyBytes: 512 * 1024
 };
-var DEFAULT_TALKTHROUGH_SURFACES = ["widget", "review"];
+var DEFAULT_TALKTHROUGH_SURFACES = ["widget", "review", "extension"];
 var DEFAULT_TALKTHROUGH_LANGUAGES = ["en"];
 var DEFAULT_TALKTHROUGH_PROJECT_SETTINGS = {
   enabled: true,
@@ -7754,6 +7754,8 @@ var DEFAULT_TALKTHROUGH_PROJECT_SETTINGS = {
   transcriptionMode: "browser",
   allowServerStt: false,
   languages: [...DEFAULT_TALKTHROUGH_LANGUAGES],
+  recognitionTerms: [],
+  termReplacements: [],
   maxSessionSeconds: 300,
   maxFindingsPerSession: 10,
   allowRecapShares: false
@@ -8396,7 +8398,7 @@ var SubjectBudgetPool = class {
 // packages/mcp-server/src/protocol.ts
 var SUPPORTED_PROTOCOL_VERSIONS = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
 var LATEST_PROTOCOL_VERSION = SUPPORTED_PROTOCOL_VERSIONS[0];
-var SERVER_INFO = { name: "bugfence-mcp", title: "BugFence", version: "1.9.0" };
+var SERVER_INFO = { name: "bugfence-mcp", title: "BugFence", version: "1.9.1" };
 function renderServerInstructions(filter, writeEnabled = true, options = {}) {
   const effectiveWrite = filter ? writeEnabled && filter.write && !filter.demo : writeEnabled && !options.demo;
   const listed = visibleTools(effectiveWrite, filter);
