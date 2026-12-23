@@ -94,15 +94,15 @@ checklistItems: all              # all | list of itemIds
   - `BugFence.buildPinAnchor(element, point?)` — computes a resilient DOM pin anchor.
   - `BugFence.captureMaskedScreenshot(options?)` — captures a client-side masked screenshot.
   - `BugFence.pinReport({ element, point?, title, description?, severity?, type?, template?, customFields?, checklistItemId?, includeScreenshot? })` — submits an attributed, masked visual pin linked directly to the active round and `checklistItemId`.
-- **Deterministic Review Dock UI fallback (`data-testid` handles inside open Shadow DOM):**
-  - Open / toggle dock: `bf-review-pill`, `bf-review-panel`, `bf-review-leave`
+- **Deterministic Review Side Drawer & Interactive Checklist UI fallback (`data-testid` handles inside open Shadow DOM):**
+  - Open / toggle drawer: `bf-review-pill`, `bf-review-panel`, `bf-review-leave`
   - Tabs: `bf-review-tab-feedback`, `bf-review-tab-pages`, `bf-review-tab-checklist`, `bf-review-tab-known`
-  - Lists & items: `bf-review-list`, `bf-review-item`, `bf-review-checklist-list`, `bf-review-checklist-item`, `bf-review-known-list`, `bf-review-known-vote`
-  - Pinning & general reporting: `bf-review-add-pin`, `bf-review-report-general`, `bf-review-pin-popover`, `bf-review-pin-input`, `bf-review-pin-submit`
+  - Lists & interactive checklist controls: `bf-review-list`, `bf-review-item`, `bf-review-checklist-list`, `bf-review-checklist-item`, `bf-review-checklist-device`, `bf-review-checklist-filter-all`, `bf-review-checklist-filter-remaining`, `bf-review-checklist-filter-failed`, `bf-review-checklist-note`, `bf-review-checklist-pass`, `bf-review-checklist-fail`, `bf-review-checklist-blocked`, `bf-review-checklist-skip`, `bf-review-known-list`, `bf-review-known-vote`
+  - Labeled reporting toolbar & Unified Widget Studio handoff (`Report`, `Pin`, `Talk-through`): `bf-review-add-pin`, `bf-review-report-general`, `bf-review-pin-popover`, `bf-review-pin-input`, `bf-review-pin-submit` (clicking `Report` or `Fail & report` opens Unified Widget Studio prefilled with round and checklist context)
   - Replies: `bf-review-reply-input`, `bf-review-reply-submit`
 
 ### 4. Record Advisory Outcomes, Print Receipt & Hand Off to Human Sign-Off
-1. For each tested item on an **`open`** round (when `User role` is not `viewer`, writes are enabled, and `demo === false`), call `record_checklist_result`:
+1. Distinguish the **human interactive Review Side Drawer checklist** (where humans record authoritative `Pass` / `Fail & report` / `Blocked` / `Skip` decisions and open Unified Widget Studio) from **advisory MCP `record_checklist_result`**. For each tested item on an **`open`** round (when `User role` is not `viewer`, writes are enabled, and `demo === false`), call `record_checklist_result`:
    - `roundId` (`rr_...`), `itemId`, `outcome` (`"pass"` \| `"fail"` \| `"blocked"` \| `"skipped"` — **non-empty `note` required on `"skipped"`**),
    - `device`: **required** to match a round device name when `round.scope.devices` is non-empty; omit or pass `""` when empty,
    - `note`: concise factual summary (route, symptom, linked pin title — zero secrets/PII). A `"fail"` outcome returns a `report` prefill payload.
@@ -118,7 +118,7 @@ checklistItems: all              # all | list of itemIds
 | `record_checklist_result` | Write (`uat`) · **`open` rounds ONLY** (`403` draft / `410` closed) | `roundId`, `itemId`, `outcome` (`"pass"` \| `"fail"` \| `"blocked"` \| `"skipped"`) | `device` (required iff round lists devices), `note` (`<=2000`, **required** on `"skipped"`). Stamped `automated: true` (advisory). |
 | `get_round_criteria` / `get_round_page_coverage` / `get_round_sign_off` | Read (`uat`) | `roundId` | Live exit criteria, per-page coverage, and human approver status. |
 | `open_uat_console` | Read (`uat`) | — | `roundId?` — opens visual UAT Console side pane. |
-| `list_talkthrough_sessions` / `get_talkthrough_session` | Read (`issues`, optional) | — / `sessionId` (`tts_...`) | Inspect media-free, fenced Talk-through walkthroughs submitted to the round (`roundId`, `surface: "review"`, linked `issueIds`, sanitized `transcriptExcerpt`, `fieldProvenance`, `guidedReplaySteps` for repeatable QA replay with synthetic `@example.com` data and Privacy Shield rules, `limit <= 50`, `offset`). |
+| `list_talkthrough_sessions` / `get_talkthrough_session` | Read (`issues`, optional) | — / `sessionId` (`tts_...`) | Inspect media-free, fenced Talk-through walkthroughs submitted to the round (`roundId`, `surface: "review"`, linked `issueIds`, sanitized `transcriptExcerpt`, `fieldProvenance`, Privacy-Shield-gated `target.component`/`target.testId`/`layoutMetrics`, `guidedReplaySteps` for repeatable QA replay with synthetic `@example.com` data and `"Protected area"` masking intact, `limit <= 50`, `offset`). |
 
 ## Safety & Governance Guardrails
 
