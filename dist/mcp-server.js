@@ -32,6 +32,7 @@ var __toCommonJS = (mod) => __copyProps(__defProp({}, "__esModule", { value: tru
 var index_exports = {};
 __export(index_exports, {
   LATEST_PROTOCOL_VERSION: () => LATEST_PROTOCOL_VERSION,
+  MCP_USER_AGENT: () => MCP_USER_AGENT,
   McpProtocol: () => McpProtocol,
   SERVER_INFO: () => SERVER_INFO,
   SUPPORTED_PROTOCOL_VERSIONS: () => SUPPORTED_PROTOCOL_VERSIONS,
@@ -43,11 +44,15 @@ __export(index_exports, {
   runLocalOAuthLogin: () => runLocalOAuthLogin,
   runLocalOAuthLogout: () => runLocalOAuthLogout,
   runMcp: () => runMcp,
+  runMcpStatus: () => runMcpStatus,
   startMcpHttpServer: () => startMcpHttpServer,
   startMcpServer: () => startMcpServer,
   visibleTools: () => visibleTools
 });
 module.exports = __toCommonJS(index_exports);
+
+// packages/shared/src/mcp/version.ts
+var AGENT_PLUGIN_VERSION = "1.9.4";
 
 // packages/mcp-server/src/http.ts
 var import_http = __toESM(require("http"));
@@ -464,6 +469,7 @@ function deleteStoredAuthEntry(filePath, serverUrl) {
 }
 
 // packages/mcp-server/src/config.ts
+var MCP_USER_AGENT = `bugfence-mcp/${AGENT_PLUGIN_VERSION}`;
 var MCP_DOCS_URL = `${DEFAULT_DOCS_BASE_URL}${DOCS_PATHS.mcp}`;
 var MCP_CREDENTIALS_URL = `${MCP_DOCS_URL}#credentials`;
 var SETUP_HINT = `Create a scoped key in the BugFence dashboard: Settings \u2192 AI agents (MCP). Guide: ${MCP_DOCS_URL}`;
@@ -717,7 +723,7 @@ function createApiClient(config, fetchImpl = fetch) {
         headers: {
           Accept: "application/json",
           Authorization: `Bearer ${token}`,
-          "User-Agent": "bugfence-mcp/1.8",
+          "User-Agent": MCP_USER_AGENT,
           ...body !== void 0 ? { "Content-Type": "application/json" } : {}
         },
         body: body !== void 0 ? JSON.stringify(body) : void 0,
@@ -5729,7 +5735,7 @@ ${MCP_APP_CSP_META_TAG}
     }
   }
 
-  initMcpAppBridge('bugfence-uat-console', '1.9.2', {
+  initMcpAppBridge('bugfence-uat-console', '${AGENT_PLUGIN_VERSION}', {
     onToolInput: function () { loading = true; render(); },
     onToolResult: function (next) {
       loading = false;
@@ -5941,7 +5947,7 @@ ${MCP_APP_CSP_META_TAG}
     }
   }
 
-  initMcpAppBridge('bugfence-feedback-hub', '1.9.2', {
+  initMcpAppBridge('bugfence-feedback-hub', '${AGENT_PLUGIN_VERSION}', {
     onToolInput: function () { loading = true; render(); },
     onToolResult: function (next) {
       loading = false;
@@ -6493,7 +6499,7 @@ ${MCP_APP_CSP_META_TAG}
     }
   }
 
-  initMcpAppBridge('bugfence-issue-workbench', '1.9.2', {
+  initMcpAppBridge('bugfence-issue-workbench', '${AGENT_PLUGIN_VERSION}', {
     onToolInput: function () { loading = true; render(); },
     onToolResult: function (next) {
       loading = false;
@@ -7738,7 +7744,20 @@ var TALKTHROUGH_LIMITS = {
   maxSessionListLimit: 50,
   maxSplitBodyBytes: 256 * 1024,
   maxVisionBodyBytes: 1600 * 1024,
-  maxTranscribeBodyBytes: 512 * 1024
+  maxTranscribeBodyBytes: 512 * 1024,
+  maxMomentAnnotations: 12,
+  maxAnnotationTextChars: 80,
+  maxVisualContextItems: 3,
+  maxVisualContextSummaryChars: 220,
+  maxExistingFindings: 30,
+  maxGaps: 60,
+  maxLookbackMs: 6e4,
+  maxRatioOfParent: 100,
+  maxLandmarkChars: 80,
+  maxTableHeaderChars: 60,
+  maxControlInputTypeChars: 24,
+  maxControlDescribedByChars: 120,
+  maxEvidenceQuoteChars: 240
 };
 var DEFAULT_TALKTHROUGH_SURFACES = ["widget", "review", "extension"];
 var DEFAULT_TALKTHROUGH_LANGUAGES = ["en"];
@@ -8394,7 +8413,7 @@ var SubjectBudgetPool = class {
 // packages/mcp-server/src/protocol.ts
 var SUPPORTED_PROTOCOL_VERSIONS = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
 var LATEST_PROTOCOL_VERSION = SUPPORTED_PROTOCOL_VERSIONS[0];
-var SERVER_INFO = { name: "bugfence-mcp", title: "BugFence", version: "1.9.2" };
+var SERVER_INFO = { name: "bugfence-mcp", title: "BugFence", version: AGENT_PLUGIN_VERSION };
 function renderServerInstructions(filter, writeEnabled = true, options = {}) {
   const effectiveWrite = filter ? writeEnabled && filter.write && !filter.demo : writeEnabled && !options.demo;
   const listed = visibleTools(effectiveWrite, filter);
@@ -9132,7 +9151,7 @@ async function postTokenForm(serverKey, form, fetchImpl, timeoutMs) {
       headers: {
         "Content-Type": "application/x-www-form-urlencoded",
         Accept: "application/json",
-        "User-Agent": "bugfence-mcp/1.8"
+        "User-Agent": MCP_USER_AGENT
       },
       body: form.toString(),
       signal: AbortSignal.timeout(timeoutMs)
@@ -9172,7 +9191,7 @@ async function fetchWhoamiMetadata(serverKey, accessToken, fetchImpl, timeoutMs)
       headers: {
         Authorization: `Bearer ${accessToken}`,
         Accept: "application/json",
-        "User-Agent": "bugfence-mcp/1.8"
+        "User-Agent": MCP_USER_AGENT
       },
       signal: AbortSignal.timeout(Math.min(timeoutMs, 1e4))
     });
@@ -9350,7 +9369,7 @@ async function runLocalOAuthLogout(options) {
       headers: {
         "Content-Type": "application/x-www-form-urlencoded",
         Accept: "application/json",
-        "User-Agent": "bugfence-mcp/1.8"
+        "User-Agent": MCP_USER_AGENT
       },
       body: form.toString(),
       signal: AbortSignal.timeout(options.timeoutMs ?? 1e4)
@@ -9517,9 +9536,32 @@ function startMcpServer(options = {}) {
     audit: (event) => log.write(`[bugfence-mcp] ${event.tool} toolset=${event.toolset || "unknown"} ${event.ok ? "ok" : `failed (${event.error})`} ${event.ms}ms
 `)
   });
-  const send = (payload) => output.write(`${JSON.stringify(payload)}
-`);
+  let closed = false;
   const rl = import_readline.default.createInterface({ input, terminal: false, crlfDelay: Infinity });
+  const closeAll = () => {
+    if (closed) return;
+    closed = true;
+    rl.close();
+  };
+  const onOutputError = (err) => {
+    if (err?.code === "EPIPE" || err?.code === "ERR_STREAM_DESTROYED") {
+      closeAll();
+      return;
+    }
+    log.write(`[bugfence-mcp] stdout error: ${err instanceof Error ? err.message : String(err)}
+`);
+    closeAll();
+  };
+  output.on("error", onOutputError);
+  const send = (payload) => {
+    if (closed || output.writableEnded || output.destroyed) return;
+    try {
+      output.write(`${JSON.stringify(payload)}
+`);
+    } catch (err) {
+      onOutputError(err);
+    }
+  };
   let inFlight = 0;
   const queue = [];
   const process_ = (line) => {
@@ -9537,12 +9579,16 @@ function startMcpServer(options = {}) {
     })().catch((err) => log.write(`[bugfence-mcp] unexpected error: ${err instanceof Error ? err.message : String(err)}
 `)).finally(() => {
       inFlight--;
+      if (closed) {
+        queue.length = 0;
+        return;
+      }
       const next = queue.shift();
       if (next !== void 0) process_(next);
     });
   };
   rl.on("line", (line) => {
-    if (!line.trim()) return;
+    if (closed || !line.trim()) return;
     if (Buffer.byteLength(line) > MAX_LINE_BYTES) {
       send({ jsonrpc: "2.0", id: null, error: { code: -32600, message: "Message too large" } });
       return;
@@ -9560,7 +9606,140 @@ function startMcpServer(options = {}) {
       if (id2 !== null) send({ jsonrpc: "2.0", id: id2, error: { code: -32e3, message: "Server busy, retry shortly" } });
     }
   });
-  return { close: () => rl.close() };
+  return {
+    close: () => {
+      output.off("error", onOutputError);
+      closeAll();
+    }
+  };
+}
+
+// packages/mcp-server/src/statusCommand.ts
+function formatScrubbedUser(user) {
+  const scrubbed = typeof user.name === "string" ? (maskEmailValue(scrubIdentityString(user.name)) || "").trim().slice(0, 120) : "";
+  const safeName = scrubbed && scrubbed !== "[member]" ? scrubbed : "";
+  return safeName ? `${safeName} (role: ${user.role})` : `role: ${user.role}`;
+}
+async function runMcpStatus(options) {
+  const env = options.env ?? process.env;
+  const out = options.out ?? console.log;
+  const err = options.err ?? console.error;
+  const json = options.json === true;
+  const serverUrl = options.serverUrl.replace(/\/+$/, "");
+  const doFetch = options.fetchImpl ?? fetch;
+  const writeJson = (payload) => out(JSON.stringify(payload, null, 2));
+  const explicitKey = (env.BUGFENCE_SECRET_KEY || "").trim();
+  if (explicitKey) {
+    if (options.isDemoKey?.(explicitKey)) {
+      const msg = "Shared demo credentials cannot authorize MCP access. Run `bugfence mcp login` or set a scoped sk_ci_ BUGFENCE_SECRET_KEY.";
+      if (json) writeJson({ ok: false, error: "INVALID_CREDENTIAL", message: msg });
+      else err(`\u274C ${msg}`);
+      return 1;
+    }
+    if (/\s/.test(explicitKey) || !explicitKey.startsWith("sk_ci_")) {
+      const msg = "BUGFENCE_SECRET_KEY must be a scoped sk_ci_ MCP credential (or unset it and run `bugfence mcp login` for OAuth 2.1).";
+      if (json) writeJson({ ok: false, error: "INVALID_CREDENTIAL", message: msg });
+      else err(`\u274C ${msg}`);
+      return 1;
+    }
+  }
+  const hasExplicitKey = Boolean(explicitKey);
+  const authFilePath = resolveLocalAuthFilePath(env, options.authFilePath);
+  let hasStoredOAuth = false;
+  if (!hasExplicitKey && authFilePath) {
+    try {
+      hasStoredOAuth = Boolean(readStoredAuthEntry(authFilePath, serverUrl));
+    } catch (e) {
+      const message = e instanceof Error ? e.message : String(e);
+      if (json) writeJson({ ok: false, error: "AUTH_STORE_ERROR", message });
+      else err(`\u274C ${message}`);
+      return 1;
+    }
+  }
+  if (!hasExplicitKey && !hasStoredOAuth) {
+    const msg = "Not signed in. Run `bugfence mcp login` (or `bugfence-mcp login`) or set an explicit BUGFENCE_SECRET_KEY (scoped sk_ci_ MCP credential) to inspect MCP status.";
+    if (json) writeJson({ ok: false, error: "AUTH_REQUIRED", message: msg });
+    else err(msg);
+    return 1;
+  }
+  const oauthProvider = hasStoredOAuth && authFilePath ? createLocalOAuthProvider({ serverUrl, authFilePath, fetchImpl: doFetch }) : null;
+  try {
+    let token = oauthProvider ? await oauthProvider.getAccessToken() : explicitKey;
+    const fetchWhoami = (bearerToken) => doFetch(`${serverUrl}/api/v1/mcp/whoami`, {
+      method: "GET",
+      redirect: "manual",
+      headers: {
+        Authorization: `Bearer ${bearerToken}`,
+        Accept: "application/json",
+        "User-Agent": MCP_USER_AGENT
+      },
+      signal: AbortSignal.timeout(15e3)
+    });
+    let res = await fetchWhoami(token);
+    if (res.status === 401 && oauthProvider) {
+      await res.body?.cancel().catch(() => void 0);
+      const refreshed = await oauthProvider.refreshAfterUnauthorized(token);
+      if (refreshed) {
+        token = refreshed;
+        res = await fetchWhoami(token);
+      }
+    }
+    if (res.status >= 300 && res.status < 400) {
+      const message = `Server redirected /api/v1/mcp/whoami (HTTP ${res.status}); refusing to replay credentials.`;
+      if (json) writeJson({ ok: false, status: res.status, error: "REDIRECT", message });
+      else err(`\u274C ${message}`);
+      return 1;
+    }
+    const body = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      const message = body.message || `HTTP ${res.status}`;
+      if (json) writeJson({ ok: false, status: res.status, error: body.error || "REQUEST_FAILED", message });
+      else err(`\u274C MCP status check failed (HTTP ${res.status}): ${message}`);
+      return 1;
+    }
+    if (json) {
+      writeJson(body);
+      return 0;
+    }
+    const cred = body.credential;
+    const authMode = cred.authMode;
+    out(`\u2705 BugFence MCP connected (${serverUrl})`);
+    if (body.project?.id || body.project?.key) {
+      out(`   Project:    ${body.project.name || body.project.id || body.project.key} (${body.project.id || body.project.key})`);
+    }
+    if (body.user) {
+      out(`   User:       ${formatScrubbedUser(body.user)}`);
+    }
+    if (body.user?.role === "viewer") {
+      out("   Viewer:     read-only posture (write tools and write-required prompts disabled)");
+    }
+    out(`   Credential: ${cred.kind}${cred.name ? ` (${cred.name})` : ""} \xB7 auth=${authMode} \xB7 scopes=${cred.scopes.join(", ") || "none"}`);
+    out(`   Toolsets:   ${(body.toolsets || []).join(", ") || "none"}`);
+    out(`   Access:     read=${body.access.read ? "yes" : "no"}, write=${body.access.write ? "yes" : "no"}`);
+    if (body.policy) {
+      const policyParts = [
+        `enabled=${body.policy.enabled ? "yes" : "no"}`,
+        `allowWrite=${body.policy.allowWrite ? "yes" : "no"}`,
+        `allowPersonalKeys=${body.policy.allowPersonalKeys ? "yes" : "no"}`,
+        `allowViewerMcp=${body.policy.allowViewerMcp ? "yes" : "no"}`,
+        `allowedToolsets=${body.policy.allowedToolsets.length}`,
+        `viewerAllowedToolsets=${body.policy.viewerAllowedToolsets.length}`
+      ];
+      out(`   Org policy: ${policyParts.join(", ")}`);
+    }
+    if (body.clientSpace?.audienceLevel) {
+      out(`   Client space: audienceLevel=${body.clientSpace.audienceLevel}`);
+    }
+    for (const warning of body.warnings || []) {
+      out(`   \u26A0\uFE0F Warning: ${warning}`);
+    }
+    return 0;
+  } catch (e) {
+    const message = e instanceof Error ? e.message : String(e);
+    if (json) writeJson({ ok: false, error: "NETWORK_ERROR", message });
+    else err(`\u274C Failed to reach ${serverUrl}/api/v1/mcp/whoami: ${message}`);
+    return 1;
+  }
 }
 
 // packages/mcp-server/src/index.ts
@@ -9575,17 +9754,24 @@ function readOption(argv, names) {
   return void 0;
 }
 async function runMcp(argv = process.argv.slice(2)) {
+  if (argv.includes("--version") || argv.includes("-v")) {
+    process.stdout.write(`bugfence-mcp ${AGENT_PLUGIN_VERSION}
+`);
+    return;
+  }
   if (argv.includes("--help") || argv.includes("-h")) {
     process.stderr.write([
-      "BugFence MCP server",
+      `BugFence MCP server (v${AGENT_PLUGIN_VERSION})`,
       "  (default)      stdio transport. Uses BUGFENCE_SECRET_KEY (sk_ci_\u2026 with mcp:read) or local OAuth 2.1 login.",
       "                 Env: BUGFENCE_SERVER_URL, [BUGFENCE_SECRET_KEY], [BUGFENCE_MCP_ENABLE_WRITE=true], [BUGFENCE_MCP_TOOLSETS]",
       "  login          interactive OAuth 2.1 + PKCE browser sign-in: [--url <url>] [--read-only] [--toolsets <csv>] [--no-open]",
       "  logout         revoke and delete stored local OAuth 2.1 credentials: [--url <url>]",
+      "  status         verify live identity, role, scopes, toolsets, and Org MCP Policy: [--url <url>] [--json]",
       "  --oauth        prefer stored local OAuth 2.1 credentials even when BUGFENCE_SECRET_KEY is set",
       "  --no-prompts   omit MCP prompt slash commands (used by full Agent Plugins that already bundle richer Skills)",
-      "  --http         remote transport. Also: BUGFENCE_MCP_PUBLIC_URL, BUGFENCE_MCP_OAUTH_ISSUER, [BUGFENCE_MCP_OAUTH_AUDIENCE],",
+      "  --http         remote transport. Also: BUGFENCE_MCP_PUBLIC_URL, [BUGFENCE_MCP_OAUTH_ISSUER], [BUGFENCE_MCP_OAUTH_AUDIENCE],",
       "                 [BUGFENCE_MCP_OAUTH_JWKS_URL], [BUGFENCE_MCP_HTTP_HOST=127.0.0.1], [BUGFENCE_MCP_HTTP_PORT=4100], [BUGFENCE_MCP_ALLOWED_ORIGINS]",
+      "  --version, -v  print version and exit",
       `Docs: ${MCP_DOCS_URL}`
     ].join("\n") + "\n");
     return;
@@ -9630,21 +9816,42 @@ async function runMcp(argv = process.argv.slice(2)) {
 `);
     return;
   }
-  const promptsEnabled = !argv.includes("--no-prompts");
-  if (argv.includes("--http")) {
-    const running = await startMcpHttpServer();
-    const shutdown = () => {
-      void running.close().then(() => process.exit(0));
-    };
-    process.once("SIGINT", shutdown);
-    process.once("SIGTERM", shutdown);
+  if (sub === "status") {
+    const explicitUrl = readOption(argv, ["--url", "--server"]);
+    const base = loadBaseServerConfig({
+      ...process.env,
+      ...explicitUrl ? { BUGFENCE_SERVER_URL: explicitUrl } : {}
+    });
+    if (!base.config) throw new Error(base.problems.join(" "));
+    const code = await runMcpStatus({
+      serverUrl: base.config.serverUrl.toString().replace(/\/+$/, ""),
+      authFilePath,
+      json: argv.includes("--json")
+    });
+    if (code) process.exitCode = code;
     return;
   }
-  startMcpServer({
+  const promptsEnabled = !argv.includes("--no-prompts");
+  if (argv.includes("--http")) {
+    const running2 = await startMcpHttpServer();
+    const shutdown2 = () => {
+      void running2.close().then(() => process.exit(0));
+    };
+    process.once("SIGINT", shutdown2);
+    process.once("SIGTERM", shutdown2);
+    return;
+  }
+  const running = startMcpServer({
     promptsEnabled,
     forceOAuth: argv.includes("--oauth"),
     authFilePath
   });
+  const shutdown = () => {
+    running.close();
+    process.exit(0);
+  };
+  process.once("SIGINT", shutdown);
+  process.once("SIGTERM", shutdown);
 }
 if (require.main === module) {
   runMcp().catch((err) => {
@@ -9656,6 +9863,7 @@ if (require.main === module) {
 // Annotate the CommonJS export names for ESM import in node:
 0 && (module.exports = {
   LATEST_PROTOCOL_VERSION,
+  MCP_USER_AGENT,
   McpProtocol,
   SERVER_INFO,
   SUPPORTED_PROTOCOL_VERSIONS,
@@ -9667,6 +9875,7 @@ if (require.main === module) {
   runLocalOAuthLogin,
   runLocalOAuthLogout,
   runMcp,
+  runMcpStatus,
   startMcpHttpServer,
   startMcpServer,
   visibleTools

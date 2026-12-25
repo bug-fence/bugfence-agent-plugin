@@ -38,7 +38,7 @@ This plugin is designed to operate with **zero embedded secrets** in its manifes
   - Direct `.env`, `.env.local`, `.env.real`, `.env.production`, `mcp-auth.json`, `.npmrc`, `.netrc`, `.git-credentials`, `credentials.json`, `id_rsa`/`id_ed25519`, `*.pem`, `*.key` reads, searches, and shell dumps (enforced fail-closed by `hooks/secret-guard.mjs`, while `.env.example` / `.env.sample` / `.env.template` remain readable)
   - Scoped MCP credentials (`sk_ci_*`)
   - Project secret keys (`sk_live_*`); publishable project keys (`pk_live_*`) are client-safe browser SDK keys for report ingestion only and must never be placed in `BUGFENCE_SECRET_KEY`
-  - Server encryption or administrative keys (`BUGFENCE_MASTER_KEY`, `BUGFENCE_ADMIN_KEY`, `BUGFENCE_SECRET_KEY`, `BUGFENCE_SESSION_SECRET`)
+  - Server encryption or administrative keys (`BUGFENCE_MASTER_KEY`, `BUGFENCE_ADMIN_KEY`, `BUGFENCE_SECRET_KEY`)
   - Session, SCIM, extension, or personal MCP OAuth access/refresh tokens (`bf_sess_*`, `bfscim_*`, `bf_ext_*`, `bf_admin_*`, `bf_mcp_*`, `bf_mcpr_*`)
   - Agent QA round access codes (`bugfence_review`)
 - **Role-aware least privilege & three credential classes:**

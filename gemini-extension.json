@@ -1,6 +1,6 @@
 {
   "name": "bugfence",
-  "version": "1.9.2",
+  "version": "1.9.4",
   "description": "Privacy-first visual bug triage, governed UAT rounds, grouped product insights, and proven fix verification over BugFence MCP.",
   "author": "BugFence <support@bug-fence.com>",
   "license": "Apache-2.0",
@@ -28,7 +28,10 @@
   "mcpServers": {
     "bugfence": {
       "command": "node",
-      "args": ["${extensionPath}/dist/mcp-server.js", "--no-prompts"]
+      "args": [
+        "${extensionPath}/dist/mcp-server.js",
+        "--no-prompts"
+      ]
     }
   }
 }

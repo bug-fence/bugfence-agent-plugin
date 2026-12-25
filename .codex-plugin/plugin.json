@@ -1,7 +1,7 @@
 {
   "name": "bugfence",
   "displayName": "BugFence",
-  "version": "1.9.2",
+  "version": "1.9.4",
   "description": "Privacy-first visual bug triage, governed UAT rounds, grouped product insights, and proven fix verification over BugFence MCP.",
   "author": {
     "name": "BugFence",
