@@ -3,7 +3,7 @@
   "plugins": [
     {
       "name": "bugfence",
-      "version": "1.9.4",
+      "version": "1.0.0",
       "description": "Privacy-first visual bug triage, governed UAT rounds, grouped product insights, and proven fix verification over BugFence MCP.",
       "source": {
         "source": "local",

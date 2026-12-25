@@ -52,7 +52,7 @@ __export(index_exports, {
 module.exports = __toCommonJS(index_exports);
 
 // packages/shared/src/mcp/version.ts
-var AGENT_PLUGIN_VERSION = "1.9.4";
+var AGENT_PLUGIN_VERSION = "1.0.0";
 
 // packages/mcp-server/src/http.ts
 var import_http = __toESM(require("http"));
