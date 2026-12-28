@@ -43,14 +43,25 @@ jobs:
               "plugin.json",
               "mcp_config.json",
               "hooks.json",
+              ".claude-plugin/plugin.json",
+              ".claude-plugin/marketplace.json",
+              ".claude-plugin/hooks/hooks.json",
+              ".mcp.json",
+              ".codex-plugin/plugin.json",
+              ".agents/plugins/marketplace.json",
+              "mcp.json",
+              ".cursor-plugin/plugin.json",
+              ".github/plugin/marketplace.json",
+              "gemini-extension.json",
+              "server.json",
               "rules/AGENTS.md",
+              "agents/bugfence-qa.md",
+              "assets/logo.svg",
               "examples/agent-profile.yaml",
               "examples/checklists/smoke.yaml",
               "examples/workflows/post-deploy-smoke.md",
               "hooks/secret-guard.mjs",
               "hooks/uat-host-guard.mjs",
-              ".cursor-plugin/plugin.json",
-              ".github/plugin/marketplace.json",
               "dist/mcp-server.js"
             ];
             for (const rel of required) {
@@ -143,7 +154,7 @@ jobs:
               ["GitHub fine-grained PAT", new RegExp("\\b" + ghPat + "[A-Za-z0-9_]{8,}")],
               ["PEM private key", new RegExp(pemHeader)],
               ["BugFence server key assignment", /\bBUGFENCE_(?:(?:MASTER|ADMIN|SECRET|ENTERPRISE|SESSION|INTEGRATIONS|SIGNING|IDENTITY|WEBHOOK|GITHUB_APP_PRIVATE|GITHUB_APP_CLIENT|GITHUB_APP_WEBHOOK|TURNSTILE|DODO_API|DODO_WEBHOOK|RAZORPAY_KEY|RAZORPAY_WEBHOOK|OAUTH_CLIENT|SAML_PRIVATE|AI_API|API)_(?:KEY|SECRET)|SMTP_PASS)\s*[:=]\s*["'\'']?(?!<|\$\{)[A-Za-z0-9._+/=-]{12,}/],
-              ["BugFence token", /\b(?:bfscim|bf_sess|bf_ext|bf_extr|bf_extc|bf_admin|bf_mcp|bf_mcpr)_[A-Za-z0-9._-]{8,}/],
+              ["BugFence token", /\b(?:bfscim|bf_sess|bf_xsess|bf_ext|bf_extr|bf_extc|bf_admin|bf_padmin|bf_mcp|bf_mcpr|bf_mcpc)_[A-Za-z0-9._-]{8,}/],
               ["hardcoded home path", homePath],
               ["private monorepo path", /(?:^|[\s"'\''`(\[])(?:packages\/(?:server|dashboard)\/|openspec\/)/]
             ];

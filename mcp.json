@@ -1,12 +1,10 @@
 {
   "mcpServers": {
     "bugfence": {
+      "type": "stdio",
       "command": "node",
-      "args": ["./dist/mcp-server.js", "--no-prompts"],
-      "env": {
-        "BUGFENCE_SERVER_URL": "https://app.bug-fence.com",
-        "BUGFENCE_MCP_ENABLE_WRITE": "false"
-      }
+      "args": ["${PLUGIN_ROOT}/dist/mcp-server.js", "--no-prompts"],
+      "cwd": "${PLUGIN_ROOT}"
     }
   }
 }

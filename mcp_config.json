@@ -12,7 +12,8 @@
         {
           "name": "BUGFENCE_SERVER_URL",
           "title": "BugFence Server URL",
-          "description": "BugFence Cloud: https://app.bug-fence.com (or your Cloud workspace URL). Self-Hosted: https://bugs.your-company.com (or http://localhost:4000 for local dev)."
+          "description": "BugFence Cloud: https://app.bug-fence.com (or your Cloud workspace URL). Self-Hosted: https://bugs.your-company.com (or http://localhost:4000 for local dev).",
+          "default": "https://app.bug-fence.com"
         },
         {
           "name": "BUGFENCE_SECRET_KEY",

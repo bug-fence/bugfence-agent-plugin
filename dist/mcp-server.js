@@ -52,10 +52,13 @@ __export(index_exports, {
 module.exports = __toCommonJS(index_exports);
 
 // packages/shared/src/mcp/version.ts
-var AGENT_PLUGIN_VERSION = "1.0.2";
+var AGENT_PLUGIN_VERSION = "1.0.3";
 
 // packages/mcp-server/src/http.ts
 var import_http = __toESM(require("http"));
+
+// packages/mcp-server/src/apiClient.ts
+var import_net = require("net");
 
 // packages/shared/src/secretDetector.ts
 var INVISIBLE_SMUGGLING_REGEX = /[\u0080-\u009F\u061C\u115F\u1160\u180E\u200B\u200E\u200F\u202A-\u202E\u2060-\u2064\u2066-\u2069\u3164\uFE00-\uFE0F\uFEFF\uFFA0\u{E0000}-\u{E007F}\u{E0100}-\u{E01EF}]/gu;
@@ -548,6 +551,7 @@ function loadConfig(env = process.env, options = {}) {
   const problems = [...base.problems];
   const forceOAuth = !options.requireSecretKey && (options.forceOAuth === true || (env.BUGFENCE_MCP_OAUTH_MODE || "").trim().toLowerCase() === "native");
   let secretKey = (env.BUGFENCE_SECRET_KEY || "").trim();
+  if (/^\$\{[A-Za-z_][A-Za-z0-9_]*\}$/.test(secretKey)) secretKey = "";
   if (!forceOAuth && secretKey) {
     if (/\s/.test(secretKey) || secretKey.length > 512) {
       problems.push("BUGFENCE_SECRET_KEY looks malformed (whitespace or too long). Copy the key again from the dashboard.");
@@ -715,6 +719,8 @@ async function readBounded(res, max) {
   return Buffer.concat(chunks.map((chunk) => Buffer.from(chunk))).toString("utf8");
 }
 function createApiClient(config, fetchImpl = fetch) {
+  const forwardedIp = config.forwardedClientIp && (0, import_net.isIP)(config.forwardedClientIp) ? config.forwardedClientIp : void 0;
+  const forwardedHeader = config.forwardedClientIpHeader && /^[a-z0-9-]{1,64}$/.test(config.forwardedClientIpHeader) ? config.forwardedClientIpHeader : void 0;
   const sendOnce = async (url, method, token, body) => {
     try {
       return await fetchImpl(url, {
@@ -724,6 +730,8 @@ function createApiClient(config, fetchImpl = fetch) {
           Accept: "application/json",
           Authorization: `Bearer ${token}`,
           "User-Agent": MCP_USER_AGENT,
+          ...forwardedIp ? { "X-Forwarded-For": forwardedIp, "CF-Connecting-IP": forwardedIp } : {},
+          ...forwardedIp && forwardedHeader ? { [forwardedHeader]: forwardedIp } : {},
           ...body !== void 0 ? { "Content-Type": "application/json" } : {}
         },
         body: body !== void 0 ? JSON.stringify(body) : void 0,
@@ -783,7 +791,8 @@ function createApiClient(config, fetchImpl = fetch) {
 
 // packages/mcp-server/src/oauth.ts
 var import_crypto2 = __toESM(require("crypto"));
-var import_net = __toESM(require("net"));
+var import_dns = __toESM(require("dns"));
+var import_net2 = __toESM(require("net"));
 
 // packages/shared/src/mcpOAuth.ts
 var MCP_OAUTH_ACCESS_PREFIX = "bf_mcp_";
@@ -796,6 +805,11 @@ var MCP_OAUTH_REFRESH_TTL_MAX_SECONDS = 30 * 24 * 60 * 60;
 
 // packages/mcp-server/src/oauth.ts
 var ALLOWED_ALGS = /* @__PURE__ */ new Set(["RS256", "RS384", "RS512", "PS256", "PS384", "PS512", "ES256", "ES384"]);
+var EXPECTED_EC_CRV = {
+  ES256: "P-256",
+  ES384: "P-384"
+};
+var ALLOWED_JWT_TYPS = /* @__PURE__ */ new Set(["jwt", "at+jwt", "application/jwt", "application/at+jwt"]);
 var CLOCK_SKEW_SECONDS = 60;
 var JWKS_TTL_MS = 10 * 60 * 1e3;
 var JWKS_REFRESH_MIN_MS = 30 * 1e3;
@@ -842,30 +856,46 @@ function requireSecureUrl(raw, name) {
 }
 var SINGLE_NUMERIC_HOST = /^(?:0x[0-9a-f]+|\d+)$/i;
 var DOTTED_NUMERIC_HOST = /^(?:(?:0x[0-9a-f]+|\d+)\.){1,3}(?:0x[0-9a-f]+|\d+)$/i;
+function isBlockedIpv4(ip, allowLoopback) {
+  if (!import_net2.default.isIPv4(ip)) return true;
+  const octets = ip.split(".").map((part) => Number(part));
+  const [a, b, c] = octets;
+  if (a === 127) return !allowLoopback;
+  if (a === 0 || a === 10 || a >= 224) return true;
+  if (a === 100 && b >= 64 && b <= 127) return true;
+  if (a === 169 && b === 254) return true;
+  if (a === 172 && b >= 16 && b <= 31) return true;
+  if (a === 192 && b === 168) return true;
+  if (a === 192 && b === 0 && c === 0) return true;
+  if (a === 198 && (b === 18 || b === 19)) return true;
+  return false;
+}
+function isBlockedIpv6(raw, allowLoopback) {
+  const host = raw.replace(/^\[|\]$/g, "").toLowerCase();
+  if (host === "::1" || /^0{1,4}(?::0{1,4}){6}:0{0,3}1$/.test(host)) return !allowLoopback;
+  if (host === "::" || /^0{1,4}(?::0{1,4}){7}$/.test(host)) return true;
+  if (host.startsWith("::ffff:") || /^0{0,4}:0{0,4}:0{0,4}:0{0,4}:0{0,4}:ffff:/i.test(host)) return true;
+  if (/^::\d+\.\d+\.\d+\.\d+$/.test(host)) return true;
+  if (/^0{0,2}64:0{0,2}ff9b:/i.test(host)) return true;
+  if (/^0{0,1}100::/i.test(host)) return true;
+  if (/^f[cd][0-9a-f]{0,2}:/i.test(host) || /^fe[89abcdef][0-9a-f]:/i.test(host) || /^ff[0-9a-f]{0,2}:/i.test(host)) return true;
+  return false;
+}
+function isBlockedIpAddress(rawIp, allowLoopback) {
+  const cleaned = rawIp.replace(/^\[|\]$/g, "").toLowerCase();
+  if (!cleaned) return true;
+  if (import_net2.default.isIPv4(cleaned)) return isBlockedIpv4(cleaned, allowLoopback);
+  if (cleaned.includes(":") || import_net2.default.isIPv6(cleaned)) return isBlockedIpv6(cleaned, allowLoopback);
+  return true;
+}
 function isBlockedJwksHostname(rawHostname, allowLoopback) {
   const host = rawHostname.replace(/^\[|\]$/g, "").toLowerCase().replace(/\.$/, "");
   if (!host) return true;
   if (host === "localhost" || host.endsWith(".localhost")) return !allowLoopback;
   if (host === "metadata.google.internal" || host === "metadata.goog" || host.endsWith(".internal")) return true;
   if (SINGLE_NUMERIC_HOST.test(host)) return true;
-  if (DOTTED_NUMERIC_HOST.test(host)) {
-    if (!import_net.default.isIPv4(host)) return true;
-    const octets = host.split(".").map((part) => Number(part));
-    const [a, b] = octets;
-    if (a === 127) return !allowLoopback;
-    if (a === 0 || a === 10 || a >= 224) return true;
-    if (a === 100 && b >= 64 && b <= 127) return true;
-    if (a === 169 && b === 254) return true;
-    if (a === 172 && b >= 16 && b <= 31) return true;
-    if (a === 192 && b === 168) return true;
-    return false;
-  }
-  if (host.includes(":") || import_net.default.isIPv6(host)) {
-    if (host === "::1" || /^0{1,4}(?::0{1,4}){6}:0{0,3}1$/.test(host)) return !allowLoopback;
-    if (host === "::" || /^0{1,4}(?::0{1,4}){7}$/.test(host)) return true;
-    if (host.startsWith("::ffff:") || /^0{0,4}:0{0,4}:0{0,4}:0{0,4}:0{0,4}:ffff:/i.test(host)) return true;
-    if (/^f[cd][0-9a-f]{0,2}:/i.test(host) || /^fe[89ab][0-9a-f]:/i.test(host) || /^ff[0-9a-f]{0,2}:/i.test(host)) return true;
-  }
+  if (DOTTED_NUMERIC_HOST.test(host)) return isBlockedIpv4(host, allowLoopback);
+  if (host.includes(":") || import_net2.default.isIPv6(host)) return isBlockedIpv6(host, allowLoopback);
   return false;
 }
 function validateDiscoveredJwksUrl(rawJwksUri, issuerUrl) {
@@ -876,6 +906,20 @@ function validateDiscoveredJwksUrl(rawJwksUri, issuerUrl) {
   }
   return parsed;
 }
+async function assertResolvedHostPublic(url, allowLoopback, lookup) {
+  if (isBlockedJwksHostname(url.hostname, allowLoopback)) {
+    throw new Error("Target URL points to a restricted or non-public network address");
+  }
+  const bare = url.hostname.replace(/^\[|\]$/g, "");
+  if (!lookup || import_net2.default.isIP(bare) !== 0 || allowLoopback && isLoopbackHost(bare)) return;
+  const addresses = await lookup(bare);
+  if (!addresses.length) throw new Error(`Could not resolve host ${bare}`);
+  for (const entry of addresses) {
+    if (isBlockedIpAddress(entry.address, allowLoopback)) {
+      throw new Error("Target URL resolved to a restricted or non-public network address");
+    }
+  }
+}
 function b64urlJson(part) {
   try {
     const value = JSON.parse(Buffer.from(part, "base64url").toString("utf8"));
@@ -885,20 +929,30 @@ function b64urlJson(part) {
     throw new TokenError("Malformed token");
   }
 }
-async function fetchJson(url, fetchImpl) {
+async function fetchJson(url, fetchImpl, allowLoopback, lookup) {
+  const parsed = new URL(url);
+  await assertResolvedHostPublic(parsed, allowLoopback, lookup);
   const res = await fetchImpl(url, { redirect: "error", headers: { Accept: "application/json" }, signal: AbortSignal.timeout(5e3) });
   if (!res.ok) throw new Error(`HTTP ${res.status} from ${url}`);
   const body = await res.text();
   if (body.length > MAX_METADATA_BYTES) throw new Error(`Response from ${url} is too large`);
   return JSON.parse(body);
 }
+var defaultDnsLookup = async (hostname) => import_dns.default.promises.lookup(hostname, { all: true });
 var JwtVerifier = class {
-  constructor(settings, fetchImpl = fetch, now = Date.now) {
+  constructor(settings, fetchImpl = fetch, now = Date.now, lookupImpl) {
     this.settings = settings;
     this.fetchImpl = fetchImpl;
     this.now = now;
     this.issuerUrl = requireSecureUrl(settings.issuer, "BUGFENCE_MCP_OAUTH_ISSUER");
-    if (settings.jwksUrl) this.jwksUrl = requireSecureUrl(settings.jwksUrl, "BUGFENCE_MCP_OAUTH_JWKS_URL").toString();
+    this.allowLoopback = isLoopbackHost(this.issuerUrl.hostname);
+    if (isBlockedJwksHostname(this.issuerUrl.hostname, this.allowLoopback)) {
+      throw new Error("BUGFENCE_MCP_OAUTH_ISSUER points to a restricted or non-public network address");
+    }
+    if (settings.jwksUrl) {
+      this.jwksUrl = validateDiscoveredJwksUrl(settings.jwksUrl, this.issuerUrl).toString();
+    }
+    this.lookup = lookupImpl ?? (fetchImpl === fetch ? defaultDnsLookup : void 0);
   }
   settings;
   fetchImpl;
@@ -908,12 +962,14 @@ var JwtVerifier = class {
   jwksUrl;
   inflight = null;
   issuerUrl;
+  allowLoopback;
+  lookup;
   async discoverJwksUrl() {
     if (this.jwksUrl) return this.jwksUrl;
     const base = this.settings.issuer.replace(/\/$/, "");
     for (const path2 of ["/.well-known/openid-configuration", "/.well-known/oauth-authorization-server"]) {
       try {
-        const meta = await fetchJson(`${base}${path2}`, this.fetchImpl);
+        const meta = await fetchJson(`${base}${path2}`, this.fetchImpl, this.allowLoopback, this.lookup);
         if (meta.issuer === this.settings.issuer && typeof meta.jwks_uri === "string") {
           this.jwksUrl = validateDiscoveredJwksUrl(meta.jwks_uri, this.issuerUrl).toString();
           return this.jwksUrl;
@@ -929,7 +985,7 @@ var JwtVerifier = class {
     if (force && age < JWKS_REFRESH_MIN_MS) return;
     if (!this.inflight) {
       this.inflight = (async () => {
-        const jwks = await fetchJson(await this.discoverJwksUrl(), this.fetchImpl);
+        const jwks = await fetchJson(await this.discoverJwksUrl(), this.fetchImpl, this.allowLoopback, this.lookup);
         const keys = Array.isArray(jwks.keys) ? jwks.keys : [];
         this.keys = keys.filter((k) => k && typeof k === "object" && (k.use === void 0 || k.use === "sig") && (k.kty === "RSA" || k.kty === "EC"));
         this.fetchedAt = this.now();
@@ -940,12 +996,18 @@ var JwtVerifier = class {
     await this.inflight;
   }
   async keyFor(kid, alg) {
-    const pick = () => this.keys.filter((k) => (!kid || k.kid === kid) && (!k.alg || k.alg === alg));
+    const expectedCrv = EXPECTED_EC_CRV[alg];
+    const matchesAlgKey = (k) => {
+      if (kid && k.kid !== kid) return false;
+      if (k.alg && k.alg !== alg) return false;
+      if (expectedCrv) return k.kty === "EC" && k.crv === expectedCrv;
+      return k.kty === "RSA";
+    };
     await this.refresh(false);
-    let candidates = pick();
+    let candidates = this.keys.filter(matchesAlgKey);
     if (!candidates.length) {
       await this.refresh(true);
-      candidates = pick();
+      candidates = this.keys.filter(matchesAlgKey);
     }
     if (candidates.length !== 1 && !(kid && candidates.length >= 1)) throw new TokenError("Signing key not found");
     return candidates[0];
@@ -959,6 +1021,14 @@ var JwtVerifier = class {
     const alg = typeof header.alg === "string" ? header.alg : "";
     if (!ALLOWED_ALGS.has(alg)) throw new TokenError("Unsupported token algorithm");
     if (header.crit !== void 0) throw new TokenError("Unsupported critical header");
+    const typ = typeof header.typ === "string" ? header.typ.trim().toLowerCase() : void 0;
+    if (header.typ !== void 0 && (!typ || !ALLOWED_JWT_TYPS.has(typ))) {
+      throw new TokenError("Unsupported token type");
+    }
+    const isExplicitAccessToken = typ === "at+jwt" || typ === "application/at+jwt";
+    if (payload.nonce !== void 0 && !isExplicitAccessToken) {
+      throw new TokenError("ID tokens cannot be used as MCP access tokens");
+    }
     let jwk;
     try {
       jwk = await this.keyFor(typeof header.kid === "string" ? header.kid : void 0, alg);
@@ -8694,12 +8764,198 @@ Fix: update the env of the bugfence MCP server in your client config, then resta
   }
 };
 
+// packages/mcp-server/src/httpHelpers.ts
+var import_net3 = require("net");
+var LruTokenBucketPool = class {
+  constructor(maxEntries = 1e4, now = Date.now) {
+    this.maxEntries = maxEntries;
+    this.now = now;
+  }
+  maxEntries;
+  now;
+  buckets = /* @__PURE__ */ new Map();
+  refill(entry, limit, now) {
+    entry.tokens = Math.min(limit, entry.tokens + (now - entry.at) / 6e4 * limit);
+    entry.at = now;
+  }
+  /** Returns true when `key` currently has no available tokens (without consuming a token). */
+  peekLimited(key, limit) {
+    const entry = this.buckets.get(key);
+    if (!entry) return false;
+    const now = this.now();
+    this.refill(entry, limit, now);
+    this.buckets.delete(key);
+    this.buckets.set(key, entry);
+    return entry.tokens < 1;
+  }
+  /** Consumes one token for `key` if available; returns `false` when rate-limited. */
+  consume(key, limit) {
+    const now = this.now();
+    const entry = this.buckets.get(key) ?? { tokens: limit, at: now };
+    this.refill(entry, limit, now);
+    this.buckets.delete(key);
+    if (entry.tokens < 1) {
+      this.buckets.set(key, entry);
+      return false;
+    }
+    entry.tokens -= 1;
+    this.buckets.set(key, entry);
+    this.evictIfNeeded(key, limit, now);
+    return true;
+  }
+  evictIfNeeded(keepKey, limit, now) {
+    if (this.buckets.size <= this.maxEntries) return;
+    for (const [candidateKey, candidate] of this.buckets) {
+      if (candidateKey === keepKey) continue;
+      this.refill(candidate, limit, now);
+      if (candidate.tokens >= limit - 0.01) {
+        this.buckets.delete(candidateKey);
+        if (this.buckets.size <= this.maxEntries) return;
+      }
+    }
+    for (const candidateKey of this.buckets.keys()) {
+      if (candidateKey === keepKey) continue;
+      this.buckets.delete(candidateKey);
+      if (this.buckets.size <= this.maxEntries) return;
+    }
+  }
+};
+function parseClientIpHeader(raw) {
+  const name = (raw || "").trim().toLowerCase();
+  if (!name) return void 0;
+  if (!/^[a-z0-9-]{1,64}$/.test(name)) {
+    throw new Error("BUGFENCE_MCP_CLIENT_IP_HEADER must be a plain header name such as x-real-ip");
+  }
+  return name;
+}
+function resolveClientIp(req, clientIpHeader) {
+  if (clientIpHeader) {
+    const raw = req.headers[clientIpHeader];
+    const first = (Array.isArray(raw) ? raw[0] : raw)?.split(",")[0]?.trim();
+    if (first && (0, import_net3.isIP)(first)) return first;
+  }
+  return req.socket?.remoteAddress || "unknown";
+}
+function splitHostAndPort(normalizedHost) {
+  if (normalizedHost.startsWith("[")) {
+    const closeIdx = normalizedHost.indexOf("]");
+    if (closeIdx <= 1) return null;
+    const hostname2 = normalizedHost.slice(0, closeIdx + 1);
+    const rest = normalizedHost.slice(closeIdx + 1);
+    if (!rest) return { hostname: hostname2 };
+    if (!rest.startsWith(":")) return null;
+    const port2 = rest.slice(1);
+    const num2 = Number(port2);
+    if (!/^\d{1,5}$/.test(port2) || num2 < 1 || num2 > 65535) return null;
+    return { hostname: hostname2, port: port2 };
+  }
+  const parts = normalizedHost.split(":");
+  if (parts.length > 2) return null;
+  const hostname = parts[0];
+  if (!hostname) return null;
+  if (parts.length === 1) return { hostname };
+  const port = parts[1];
+  const num = Number(port);
+  if (!/^\d{1,5}$/.test(port) || num < 1 || num > 65535) return null;
+  return { hostname, port };
+}
+function isAllowedHostHeader(hostHeader, publicUrl, bindHost) {
+  if (!hostHeader) return false;
+  const normalized = hostHeader.trim().toLowerCase();
+  if (!normalized || /\s|[/@\\]/.test(normalized)) return false;
+  const publicHost = publicUrl.host.toLowerCase();
+  if (normalized === publicHost) return true;
+  if (publicUrl.port === "") {
+    const defaultPort = publicUrl.protocol === "https:" ? "443" : "80";
+    if (normalized === `${publicUrl.hostname.toLowerCase()}:${defaultPort}`) return true;
+  }
+  const parsed = splitHostAndPort(normalized);
+  if (!parsed) return false;
+  return isLoopbackHost(bindHost) && isLoopbackHost(parsed.hostname);
+}
+function normalizeResourceUri(raw) {
+  const trimmed = raw.trim();
+  if (!trimmed || trimmed.length > 512) return null;
+  try {
+    const url = new URL(trimmed);
+    if (url.username || url.password || url.search || url.hash) return null;
+    if (url.protocol !== "https:" && !(url.protocol === "http:" && isLoopbackHost(url.hostname))) return null;
+    return url.pathname === "/" ? url.origin : `${url.origin}${url.pathname.replace(/\/+$/, "")}`;
+  } catch {
+    return null;
+  }
+}
+function buildWwwAuthenticate(metadataUrl, scope, error2, description) {
+  const parts = [`resource_metadata="${metadataUrl}"`, `scope="${scope}"`];
+  if (error2) parts.push(`error="${error2}"`);
+  if (description) parts.push(`error_description="${description.replace(/["\\\r\n]/g, "")}"`);
+  return `Bearer ${parts.join(", ")}`;
+}
+function sendJson(res, status, body, headers = {}) {
+  const payload = JSON.stringify(body);
+  res.writeHead(status, {
+    "Content-Type": "application/json; charset=utf-8",
+    "Cache-Control": "no-store",
+    "X-Content-Type-Options": "nosniff",
+    ...headers
+  });
+  res.write(payload);
+  res.end();
+}
+function readBoundedBody(req, maxBytes) {
+  const maxDrain = maxBytes * 4;
+  return new Promise((resolve, reject) => {
+    let size = 0;
+    let exceeded = false;
+    let settled = false;
+    const chunks = [];
+    const fail413 = () => {
+      if (settled) return;
+      settled = true;
+      reject(Object.assign(new Error("Body too large"), { status: 413 }));
+    };
+    const declared = Number(req.headers["content-length"]);
+    if (Number.isFinite(declared) && declared > maxBytes) {
+      exceeded = true;
+    }
+    req.on("data", (chunk) => {
+      size += chunk.length;
+      if (size > maxBytes) {
+        exceeded = true;
+        chunks.length = 0;
+        if (size > maxDrain) {
+          fail413();
+          req.destroy();
+        }
+        return;
+      }
+      if (!exceeded) chunks.push(chunk);
+    });
+    req.on("end", () => {
+      if (settled) return;
+      if (exceeded) {
+        fail413();
+        return;
+      }
+      settled = true;
+      resolve(Buffer.concat(chunks).toString("utf8"));
+    });
+    req.on("error", (err) => {
+      if (settled) return;
+      settled = true;
+      reject(err);
+    });
+  });
+}
+
 // packages/mcp-server/src/http.ts
 var READ_SCOPE = "bugfence:read";
 var WRITE_SCOPE = "bugfence:write";
 var MAX_BODY_BYTES = 1024 * 1024;
 var RATE_LIMIT_PER_MINUTE = 120;
 var IP_RATE_LIMIT_PER_MINUTE = 180;
+var IP_AUTH_FAIL_LIMIT_PER_MINUTE = 20;
+var METADATA_RATE_LIMIT_PER_MINUTE = 300;
 var MAX_WHOAMI_CACHE_ENTRIES = 1e4;
 var MAX_NATIVE_CACHE_MS = 3e4;
 function loadHttpSettings(env, serverUrl) {
@@ -8747,48 +9003,9 @@ function loadHttpSettings(env, serverUrl) {
     allowedOrigins,
     host: env.BUGFENCE_MCP_HTTP_HOST || "127.0.0.1",
     port,
-    nativeWhoamiCacheMs
+    nativeWhoamiCacheMs,
+    clientIpHeader: parseClientIpHeader(env.BUGFENCE_MCP_CLIENT_IP_HEADER)
   };
-}
-function isAllowedHostHeader(hostHeader, settings) {
-  if (!hostHeader) return false;
-  const normalized = hostHeader.trim().toLowerCase();
-  if (!normalized || /\s|[/@\\]/.test(normalized)) return false;
-  const publicHost = settings.publicUrl.host.toLowerCase();
-  const publicHostname = settings.publicUrl.hostname.toLowerCase();
-  if (normalized === publicHost || normalized === publicHostname) return true;
-  const hostnameOnly = normalized.startsWith("[") ? normalized.slice(0, normalized.indexOf("]") + 1) : normalized.split(":", 1)[0];
-  if (hostnameOnly === publicHostname) return true;
-  if (isLoopbackHost(settings.host) && isLoopbackHost(hostnameOnly)) return true;
-  return false;
-}
-function sendJson(res, status, body, headers = {}) {
-  const payload = JSON.stringify(body);
-  res.writeHead(status, {
-    "Content-Type": "application/json; charset=utf-8",
-    "Cache-Control": "no-store",
-    "X-Content-Type-Options": "nosniff",
-    ...headers
-  });
-  res.write(payload);
-  res.end();
-}
-function readBody(req) {
-  return new Promise((resolve, reject) => {
-    let size = 0;
-    const chunks = [];
-    req.on("data", (chunk) => {
-      size += chunk.length;
-      if (size > MAX_BODY_BYTES) {
-        reject(Object.assign(new Error("Body too large"), { status: 413 }));
-        req.destroy();
-        return;
-      }
-      chunks.push(chunk);
-    });
-    req.on("end", () => resolve(Buffer.concat(chunks).toString("utf8")));
-    req.on("error", reject);
-  });
 }
 async function startMcpHttpServer(options = {}) {
   const env = options.env || process.env;
@@ -8816,33 +9033,19 @@ async function startMcpHttpServer(options = {}) {
   const metadataPath = `/.well-known/oauth-protected-resource${settings.mcpPath}`;
   const metadataUrl = new URL(metadataPath, settings.publicUrl.origin).toString();
   const resource = settings.publicUrl.toString().replace(/\/$/, "");
-  const buckets = /* @__PURE__ */ new Map();
-  const ipBuckets = /* @__PURE__ */ new Map();
+  const expectedResource = normalizeResourceUri(settings.audience);
+  const subjectRatePool = new LruTokenBucketPool();
+  const ipRatePool = new LruTokenBucketPool();
+  const ipAuthFailPool = new LruTokenBucketPool();
+  const metadataRatePool = new LruTokenBucketPool();
   const ipRateLimit = options.ipRateLimit ?? IP_RATE_LIMIT_PER_MINUTE;
+  const ipAuthFailLimit = options.ipAuthFailLimit ?? IP_AUTH_FAIL_LIMIT_PER_MINUTE;
+  const metadataRateLimit = options.metadataRateLimit ?? METADATA_RATE_LIMIT_PER_MINUTE;
   const audit = (entry) => log.write(`${JSON.stringify({ ts: (/* @__PURE__ */ new Date()).toISOString(), component: "bugfence-mcp-http", ...entry })}
 `);
-  const challenge = (error2, description, scope = READ_SCOPE) => {
-    const parts = [`resource_metadata="${metadataUrl}"`, `scope="${scope}"`];
-    if (error2) parts.push(`error="${error2}"`);
-    if (description) parts.push(`error_description="${description.replace(/["\\]/g, "")}"`);
-    return `Bearer ${parts.join(", ")}`;
-  };
-  const consumeBucket = (store, key, limit) => {
-    const now = Date.now();
-    const bucket = store.get(key) || { tokens: limit, at: now };
-    bucket.tokens = Math.min(limit, bucket.tokens + (now - bucket.at) / 6e4 * limit);
-    bucket.at = now;
-    if (bucket.tokens < 1) {
-      store.set(key, bucket);
-      return false;
-    }
-    bucket.tokens -= 1;
-    store.set(key, bucket);
-    if (store.size > 1e4) store.delete(store.keys().next().value);
-    return true;
-  };
-  const allowRate = (key) => consumeBucket(buckets, key, RATE_LIMIT_PER_MINUTE);
-  const allowIpRate = (ip) => consumeBucket(ipBuckets, ip, ipRateLimit);
+  const challenge = (error2, description, scope = READ_SCOPE) => buildWwwAuthenticate(metadataUrl, scope, error2, description);
+  const allowRate = (key) => subjectRatePool.consume(key, RATE_LIMIT_PER_MINUTE);
+  const allowIpRate = (ip) => ipRatePool.consume(ip, ipRateLimit);
   const resolveNativeIdentity = async (cacheKey, callerApi) => {
     const now = Date.now();
     if (nativeCacheMs > 0) {
@@ -8869,7 +9072,23 @@ async function startMcpHttpServer(options = {}) {
     const url = new URL(req.url || "/", "http://internal");
     const method = req.method || "GET";
     const origin = typeof req.headers.origin === "string" ? req.headers.origin : void 0;
-    if ((url.pathname === metadataPath || url.pathname === "/.well-known/oauth-protected-resource") && method === "GET") {
+    const isProtectedResourcePath = url.pathname === metadataPath || url.pathname === "/.well-known/oauth-protected-resource";
+    if (isProtectedResourcePath && method === "OPTIONS") {
+      res.writeHead(204, {
+        "Access-Control-Allow-Origin": "*",
+        "Access-Control-Allow-Methods": "GET, OPTIONS",
+        "Access-Control-Allow-Headers": "Content-Type, MCP-Protocol-Version",
+        "Access-Control-Max-Age": "600"
+      });
+      res.end();
+      return;
+    }
+    if (isProtectedResourcePath && method === "GET") {
+      const metadataIp = resolveClientIp(req, settings.clientIpHeader);
+      if (!metadataRatePool.consume(metadataIp, metadataRateLimit)) {
+        sendJson(res, 429, { error: "rate_limited" }, { "Retry-After": "10", "Access-Control-Allow-Origin": "*" });
+        return;
+      }
       sendJson(res, 200, {
         resource,
         authorization_servers: [settings.issuer],
@@ -8888,7 +9107,7 @@ async function startMcpHttpServer(options = {}) {
       sendJson(res, 404, { error: "not_found" });
       return;
     }
-    if (!isAllowedHostHeader(typeof req.headers.host === "string" ? req.headers.host : void 0, settings)) {
+    if (!isAllowedHostHeader(typeof req.headers.host === "string" ? req.headers.host : void 0, settings.publicUrl, settings.host)) {
       sendJson(res, 403, { error: "host_not_allowed" });
       return;
     }
@@ -8905,8 +9124,8 @@ async function startMcpHttpServer(options = {}) {
       sendJson(res, 405, { error: "method_not_allowed" }, { Allow: "POST, OPTIONS", ...corsHeaders(origin) });
       return;
     }
-    const remoteIp = req.socket?.remoteAddress || "unknown";
-    if (!allowIpRate(remoteIp)) {
+    const remoteIp = resolveClientIp(req, settings.clientIpHeader);
+    if (!allowIpRate(remoteIp) || ipAuthFailPool.peekLimited(remoteIp, ipAuthFailLimit)) {
       sendJson(res, 429, { error: "rate_limited" }, { "Retry-After": "10", ...corsHeaders(origin) });
       return;
     }
@@ -8928,20 +9147,32 @@ async function startMcpHttpServer(options = {}) {
       try {
         parsed = parseNativeMcpToken(token);
       } catch (err) {
+        ipAuthFailPool.consume(remoteIp, ipAuthFailLimit);
         const reason = err instanceof TokenError ? err.message : "Invalid token";
         audit({ event: "auth_failed", reason });
         sendJson(res, 401, { error: "invalid_token", message: reason }, { "WWW-Authenticate": challenge("invalid_token", reason), ...corsHeaders(origin) });
         return;
       }
-      requestApi = createApiClient({ ...baseConfig, serverUrl: baseConfig.apiServerUrl, secretKey: token }, options.apiFetch);
+      requestApi = createApiClient({
+        ...baseConfig,
+        serverUrl: baseConfig.apiServerUrl,
+        secretKey: token,
+        ...settings.clientIpHeader ? { forwardedClientIp: remoteIp, forwardedClientIpHeader: settings.clientIpHeader } : {}
+      }, options.apiFetch);
       let whoami;
       try {
         whoami = await resolveNativeIdentity(parsed.cacheKey, requestApi);
       } catch (err) {
         nativeWhoamiCache.delete(parsed.cacheKey);
         if (err instanceof BugFenceApiError && err.status === 401) {
+          ipAuthFailPool.consume(remoteIp, ipAuthFailLimit);
           audit({ event: "auth_failed", reason: err.code || "UNAUTHORIZED" });
           sendJson(res, 401, { error: "invalid_token", message: err.message }, { "WWW-Authenticate": challenge("invalid_token", "Session invalid or revoked"), ...corsHeaders(origin) });
+          return;
+        }
+        if (err instanceof BugFenceApiError && err.status === 429) {
+          audit({ event: "auth_rate_limited", reason: err.code || "TOO_MANY_REQUESTS" });
+          sendJson(res, 429, { error: "rate_limited", message: err.message }, { "Retry-After": "10", ...corsHeaders(origin) });
           return;
         }
         if (err instanceof BugFenceApiError && err.status === 403) {
@@ -8953,7 +9184,20 @@ async function startMcpHttpServer(options = {}) {
         sendJson(res, 503, { error: "auth_unavailable", message: "Token verification is temporarily unavailable" }, corsHeaders(origin));
         return;
       }
-      if (!allowRate(parsed.subject)) {
+      const tokenResource = typeof whoami.resource === "string" ? normalizeResourceUri(whoami.resource) : null;
+      if (!expectedResource || !tokenResource || tokenResource !== expectedResource) {
+        nativeWhoamiCache.delete(parsed.cacheKey);
+        ipAuthFailPool.consume(remoteIp, ipAuthFailLimit);
+        audit({ event: "auth_failed", reason: whoami.resource ? "resource_mismatch" : "resource_missing" });
+        sendJson(
+          res,
+          401,
+          { error: "invalid_token", message: "Token resource does not match this MCP server" },
+          { "WWW-Authenticate": challenge("invalid_token", "Token resource does not match this MCP server"), ...corsHeaders(origin) }
+        );
+        return;
+      }
+      if (!allowRate(parsed.userId)) {
         sendJson(res, 429, { error: "rate_limited" }, { "Retry-After": "10", ...corsHeaders(origin) });
         return;
       }
@@ -8967,7 +9211,7 @@ async function startMcpHttpServer(options = {}) {
         );
         return;
       }
-      subject = parsed.subject;
+      subject = parsed.userId;
       actor = `mcp-oauth:${parsed.subject}`;
       clientId = whoami.credential?.name;
       writeEnabled = baseConfig.allowWrite && catalog.writeAllowed === true;
@@ -8979,6 +9223,7 @@ async function startMcpHttpServer(options = {}) {
         verified = await verifier.verify(token);
       } catch (err) {
         if (err instanceof TokenError) {
+          ipAuthFailPool.consume(remoteIp, ipAuthFailLimit);
           audit({ event: "auth_failed", reason: err.message });
           sendJson(res, 401, { error: "invalid_token", message: err.message }, { "WWW-Authenticate": challenge("invalid_token", err.message), ...corsHeaders(origin) });
         } else {
@@ -9007,11 +9252,6 @@ async function startMcpHttpServer(options = {}) {
       requestApi = serviceApi;
       resolveCatalog = () => serviceCatalogFilter.resolve();
     }
-    const version = req.headers["mcp-protocol-version"];
-    if (typeof version === "string" && !SUPPORTED_PROTOCOL_VERSIONS.includes(version)) {
-      sendJson(res, 400, { jsonrpc: "2.0", id: null, error: { code: -32600, message: `Unsupported MCP-Protocol-Version ${version.slice(0, 20)}` } }, corsHeaders(origin));
-      return;
-    }
     const contentType = String(req.headers["content-type"] || "");
     if (!/^application\/json\b/i.test(contentType)) {
       sendJson(res, 415, { error: "unsupported_media_type", message: "Content-Type must be application/json" }, corsHeaders(origin));
@@ -9024,11 +9264,19 @@ async function startMcpHttpServer(options = {}) {
     }
     let message;
     try {
-      message = JSON.parse(await readBody(req));
+      message = JSON.parse(await readBoundedBody(req, MAX_BODY_BYTES));
     } catch (err) {
       const status = err.status;
       if (status === 413) sendJson(res, 413, { error: "payload_too_large" }, corsHeaders(origin));
       else sendJson(res, 400, { jsonrpc: "2.0", id: null, error: { code: -32700, message: "Parse error" } }, corsHeaders(origin));
+      return;
+    }
+    const isInitialize = Boolean(
+      message && typeof message === "object" && !Array.isArray(message) && message.method === "initialize"
+    );
+    const version = req.headers["mcp-protocol-version"];
+    if (!isInitialize && typeof version === "string" && !SUPPORTED_PROTOCOL_VERSIONS.includes(version)) {
+      sendJson(res, 400, { jsonrpc: "2.0", id: null, error: { code: -32600, message: `Unsupported MCP-Protocol-Version ${version.slice(0, 20)}` } }, corsHeaders(origin));
       return;
     }
     const protocol = new McpProtocol({
@@ -9062,9 +9310,10 @@ async function startMcpHttpServer(options = {}) {
       else res.end();
     });
   });
-  server.requestTimeout = 3e4;
-  server.headersTimeout = 15e3;
-  server.keepAliveTimeout = 5e3;
+  server.keepAliveTimeout = 65e3;
+  server.headersTimeout = 66e3;
+  server.requestTimeout = Math.max(6e4, baseConfig.timeoutMs + 5e3);
+  server.maxConnections = 512;
   await new Promise((resolve, reject) => {
     server.once("error", reject);
     server.listen(settings.port, settings.host, () => resolve());
@@ -9206,14 +9455,14 @@ async function postTokenForm(serverKey, form, fetchImpl, timeoutMs) {
   const body = await res.json().catch(() => ({}));
   if (!res.ok) {
     const code = typeof body.error === "string" ? body.error.slice(0, 64) : void 0;
-    if (res.status === 403 && code === "MCP_POLICY_DENIED") {
+    if (res.status === 403 && code === "access_denied") {
       throw new BugFenceApiError("This action is blocked by your workspace MCP governance policy.", 403, "MCP_POLICY_DENIED");
     }
-    if (res.status === 401 || code === "INVALID_GRANT" || code === "MCP_SESSION_ENDED") {
+    if (res.status === 401 || code === "invalid_grant") {
       throw new BugFenceApiError(
         "Your BugFence MCP OAuth session expired or was revoked. Run `bugfence mcp login` (or `node <mcp-server> login`) to sign in again.",
         401,
-        code || "MCP_SESSION_ENDED"
+        "MCP_SESSION_ENDED"
       );
     }
     throw new BugFenceApiError(`BugFence OAuth token exchange failed (HTTP ${res.status}${code ? ` ${code}` : ""}).`, res.status, code);

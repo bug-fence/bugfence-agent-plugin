@@ -34,13 +34,13 @@ Requires **Node.js 20+** for local `stdio` execution (or connect directly to you
 
 ### Three Ways to Authenticate
 
-1. **Remote OAuth 2.1 + PKCE (Recommended for Teams):** Connect to your workspace's `https://.../mcp` URL and sign in via BugFence (backed by Workspace SSO). No keys on disk; live role, project access, SCIM offboarding, and Org MCP Policy apply on every call.
+1. **Remote OAuth 2.1 + PKCE (optional; only where your workspace admin has enabled the hosted remote MCP):** Connect to your workspace's `https://.../mcp` URL and sign in via BugFence (backed by Workspace SSO). No keys on disk; live role, project access, SCIM offboarding, and Org MCP Policy apply on every call.
 2. **Local Stdio OAuth 2.1 Loopback Login or Personal MCP Key (All Roles — Owner, Admin, Member, Viewer):**
    - **Local OAuth 2.1 loopback (no static key needed):** Sign in from your terminal with `node <plugin>/dist/mcp-server.js login` (or `bugfence mcp login`) — opens your browser against `BUGFENCE_SERVER_URL`, completes PKCE S256 consent, and stores rotating tokens privately (`0600` permissions in `~/.config/bugfence/mcp-auth.json` or `%LOCALAPPDATA%\bugfence\mcp-auth.json`). Sign out anytime with `node <plugin>/dist/mcp-server.js logout` (or `bugfence mcp logout`), or revoke sessions in **Account → Security**. When signed in via local OAuth, `BUGFENCE_SECRET_KEY` is **optional**.
    - **Personal User-Bound MCP Key:** Any signed-in non-demo member can self-service a personal scoped key in **Settings → AI agents (MCP)** (when workspace policy permits) and revoke it anytime in **Account → Security**. Every request evaluates your live workspace role, project allowlist, suspension/SCIM status, and Org MCP Policy.
 3. **Project Service Key (Owner & Admin Only):** Automation or shared project credentials issued by an Owner or Admin in **Settings → AI agents (MCP)**. Service keys carry no user identity (so user-bound cross-project tools like `get_portfolio_insights` remain hidden) and cannot mix CI release and MCP scopes.
 
-### Role-Aware Behavior (`v1.8.0`)
+### Role-Aware Behavior
 
 Every workflow inspects `User role`, `Auth mode` (`oauth`, `personal_key`, `project_key`), `Access`, and `Org MCP policy` via `bugfence_status` at preflight, and the server dynamically hides unpermitted tools and prompts:
 

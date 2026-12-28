@@ -6,8 +6,8 @@ Security updates are provided for the current release series of the BugFence Age
 
 | Version | Supported |
 | ------- | --------- |
-| `1.9.x` | Yes       |
-| `< 1.8` | No        |
+| `1.x`   | Yes       |
+| `< 1.0` | No        |
 
 ---
 

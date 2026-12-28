@@ -64,10 +64,11 @@ triage:
 # ---------------------------------------------------------------------------
 # 3. UAT Planning, Reusable Checklists, Privacy Shield & Browser QA (`bugfence-uat-plan`, `bugfence-uat-run`)
 # ---------------------------------------------------------------------------
-# Localhost and *.staging.* / *.preview.* / *.dev.* / *.qa.* / *.sandbox.* / *.test.* (2-label parent domain)
-# are allowed by default (enforced by hooks/uat-host-guard.mjs).
-# Add extra approved staging or QA hosts below (YAML block list or inline `[...]` array).
-# Never use bare `*`, TLD wildcards (`*.com`), or 2-label shared PaaS wildcards (`*.vercel.app`).
+# Only loopback (`localhost`, `127.0.0.1`, `[::1]`, `*.localhost`) and BugFence demo/docs
+# (`demo.bug-fence.com`, `docs.bug-fence.com`) are allowed by default (enforced by hooks/uat-host-guard.mjs).
+# Add extra approved staging or QA hosts manually below (YAML block list or inline `[...]` array).
+# Agents are blocked from self-editing `allowedUatHosts`.
+# Never use bare `*`, TLD wildcards (`*.com`), private/metadata IPs, or 2-label shared PaaS wildcards (`*.vercel.app`).
 allowedUatHosts:
   - http://localhost:5173
   - https://staging.example.com
