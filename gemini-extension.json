@@ -1,6 +1,6 @@
 {
   "name": "bugfence",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": "Privacy-first visual bug triage, governed UAT rounds, grouped product insights, and proven fix verification over BugFence MCP.",
   "author": "BugFence <support@bug-fence.com>",
   "license": "Apache-2.0",
@@ -8,7 +8,7 @@
   "settings": [
     {
       "name": "BugFence Server URL",
-      "description": "BugFence Cloud (https://api.bug-fence.com), Self-Hosted HTTPS URL, or http://localhost:4000 for local development.",
+      "description": "BugFence Cloud (https://app.bug-fence.com), Self-Hosted HTTPS URL, or http://localhost:4000 for local development.",
       "env": "BUGFENCE_SERVER_URL"
     },
     {

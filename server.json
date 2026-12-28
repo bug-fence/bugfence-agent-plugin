@@ -3,7 +3,7 @@
   "name": "com.bug-fence/mcp",
   "title": "BugFence MCP",
   "description": "Privacy-first visual bug triage, governed UAT rounds, product insights, and verified fixes.",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "repository": {
     "url": "https://github.com/bug-fence/bugfence-agent-plugin",
     "source": "github"
@@ -19,14 +19,14 @@
     {
       "registryType": "npm",
       "identifier": "@bugfence/mcp-server",
-      "version": "1.0.1",
+      "version": "1.0.2",
       "transport": {
         "type": "stdio"
       },
       "environmentVariables": [
         {
           "name": "BUGFENCE_SERVER_URL",
-          "description": "BugFence Cloud (https://api.bug-fence.com), Self-Hosted HTTPS URL, or http://localhost:4000.",
+          "description": "BugFence Cloud (https://app.bug-fence.com), Self-Hosted HTTPS URL, or http://localhost:4000.",
           "isRequired": true,
           "isSecret": false
         },

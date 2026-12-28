@@ -51,7 +51,7 @@ Every workflow inspects `User role`, `Auth mode` (`oauth`, `personal_key`, `proj
 | **`admin` / `owner`** | **Read + optional advisory/triage writes** plus direct Dashboard deep links for human-only tasks. Even for `owner`/`admin`, MCP intentionally keeps the advisory/triage safety ceiling (never mutates billing, SSO/SCIM, roles, credentials, project deletion, UAT sign-off, waivers, or publishing). |
 | **External `tester` / `client` & Demo** | External portal accounts are **blocked** from MCP OAuth and personal keys. Demo sandboxes are **strictly read-only** (`403 DEMO_RESTRICTED` on mutations). |
 
-- **Antigravity:** Install this plugin via `agy plugin install https://github.com/bug-fence/bugfence-agent-plugin` (or download a tailored `.zip` in **Settings → AI agents (MCP)**). In **Plugins → BugFence**, set **BugFence Server URL** (`https://api.bug-fence.com`, your Self-Hosted HTTPS URL, or `http://localhost:4000`), optionally provide a **Scoped MCP Credential** (or leave it empty after running `node <plugin>/dist/mcp-server.js login` / `bugfence mcp login`), optionally toggle **Enable Advisory Writes** (`false` by default — read-only), enable the plugin, and run `/bugfence-overview`.
+- **Antigravity:** Install this plugin via `agy plugin install https://github.com/bug-fence/bugfence-agent-plugin` (or download a tailored `.zip` in **Settings → AI agents (MCP)**). In **Plugins → BugFence**, set **BugFence Server URL** (`https://app.bug-fence.com`, your Self-Hosted HTTPS URL, or `http://localhost:4000`), optionally provide a **Scoped MCP Credential** (or leave it empty after running `node <plugin>/dist/mcp-server.js login` / `bugfence mcp login`), optionally toggle **Enable Advisory Writes** (`false` by default — read-only), enable the plugin, and run `/bugfence-overview`.
 - **Claude Code:** Install via the bundled marketplace manifest (`.claude-plugin/marketplace.json`) or load this repository directly (`.claude-plugin/plugin.json`, `.mcp.json`, `.claude-plugin/hooks/hooks.json`):
   ```bash
   claude plugin marketplace add bug-fence/bugfence-agent-plugin
@@ -76,7 +76,7 @@ Every workflow inspects `User role`, `Auth mode` (`oauth`, `personal_key`, `proj
         "command": "node",
         "args": ["/path/to/bugfence-agent-plugin/dist/mcp-server.js"],
         "env": {
-          "BUGFENCE_SERVER_URL": "https://api.bug-fence.com",
+          "BUGFENCE_SERVER_URL": "https://app.bug-fence.com",
           "BUGFENCE_SECRET_KEY": "${env:BUGFENCE_SECRET_KEY}"
         }
       }
@@ -98,7 +98,7 @@ Use this path if your workspace runs on **BugFence Cloud** (`bug-fence.com`):
    - **Local OAuth 2.1 loopback (`login`):** Run `node <plugin>/dist/mcp-server.js login` or `bugfence mcp login` (optional `logout`) for rotating per-user tokens without setting `BUGFENCE_SECRET_KEY`.
    - **Personal MCP Key (all non-demo roles) or Project Service Key (Owners/Admins):** Issue a scoped credential (`mcp:read`, plus optional `mcp:write` for non-Viewers) with a role preset (**Developer**, **QA & UAT**, **Product**, **Agency / Support**, **Setup & Admin**) or custom product areas (`issues`, `uat`, `problems`, `insights`, `fixloop`, `releases`, `setup`, `integrations`) and an expiration bounded by workspace policy.
 3. Configure your IDE:
-   - **Antigravity:** Open **Plugins → BugFence**, enter your **BugFence Server URL** (`https://api.bug-fence.com` or your Cloud workspace URL), optionally enter your **Scoped MCP Credential** (or use local OAuth `login`), enable the plugin, and run `/bugfence-project-setup` (new project, non-Viewer) or `/bugfence-overview`.
+   - **Antigravity:** Open **Plugins → BugFence**, enter your **BugFence Server URL** (`https://app.bug-fence.com` or your Cloud workspace URL), optionally enter your **Scoped MCP Credential** (or use local OAuth `login`), enable the plugin, and run `/bugfence-project-setup` (new project, non-Viewer) or `/bugfence-overview`.
    - **Tailored per-IDE or Universal Offline `.zip` (with Optional Role/Access Skill Pruning):** In **Settings → AI agents (MCP)** (Step 3), select your exact IDE (**Antigravity**, **Claude Code**, **OpenAI Codex**, **Gemini CLI**) or **All IDEs (universal)**, optionally check **"Only include skills for selected access"** (`pruneSkills=1`, which prunes `skills/` to match your live role, write access, and granted toolsets — e.g., strictly the 6 Viewer-safe skills for Viewer downloads), and click **Download .zip**. Each archive includes only that IDE's manifests alongside `rules/AGENTS.md`, both security hooks, `agents/bugfence-qa.md`, `assets/logo.svg`, `examples/`, and standalone `dist/mcp-server.js` — with zero secrets embedded.
 
 ### Path B: Self-Hosted & Local Development Operators
