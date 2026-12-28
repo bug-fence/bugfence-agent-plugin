@@ -1,7 +1,8 @@
 {
+  "$schema": "https://antigravity.google/schemas/v1/plugin.json",
   "name": "bugfence",
   "displayName": "BugFence",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Privacy-first visual bug triage, governed UAT rounds, grouped product insights, and proven fix verification for AI coding agents over BugFence MCP.",
   "logo": "assets/logo.svg",
   "suggestedPrompts": [
@@ -14,5 +15,15 @@
     "url": "https://bug-fence.com"
   },
   "homepage": "https://docs.bug-fence.com/agent-plugins/",
-  "repository": "https://github.com/bug-fence/bugfence-agent-plugin"
+  "repository": "https://github.com/bug-fence/bugfence-agent-plugin",
+  "license": "Apache-2.0",
+  "keywords": [
+    "bugfence",
+    "bug-reporting",
+    "uat",
+    "mcp",
+    "privacy",
+    "debugging",
+    "qa"
+  ]
 }

@@ -52,7 +52,7 @@ __export(index_exports, {
 module.exports = __toCommonJS(index_exports);
 
 // packages/shared/src/mcp/version.ts
-var AGENT_PLUGIN_VERSION = "1.0.0";
+var AGENT_PLUGIN_VERSION = "1.0.1";
 
 // packages/mcp-server/src/http.ts
 var import_http = __toESM(require("http"));
@@ -1597,10 +1597,10 @@ function projectVisualSummary(report, serverOrigin, dashboardUrl) {
     ...typeof rec.audio === "boolean" ? { audio: rec.audio } : {},
     ...rec.annotations ? {
       annotationCount: rec.annotations.count,
-      marks: (rec.annotations.marks || []).slice(0, 20).map((m) => ({
-        atMs: m.atMs,
-        tool: m.tool,
-        ...m.target ? { target: truncate(m.target, 160) } : {}
+      reporterMarks: (rec.annotations.marks || []).slice(0, 20).map((m) => ({
+        atMs: Math.max(0, Math.round(Number(m.atMs) || 0)),
+        tool: truncate(String(m.tool || ""), 24),
+        ...m.target ? { target: scrubDiagnosticText(PIISanitizer.sanitizeText(m.target), 160) } : {}
       }))
     } : {}
   } : void 0;
@@ -1877,8 +1877,14 @@ function reportAiSuggestedSteps(report) {
   const steps = report.aiTriage?.reproductionSteps?.length ? report.aiTriage.reproductionSteps : report.aiAssist?.reproductionSteps;
   return steps?.length ? steps.slice(0, 15).map((step) => truncate(step, 500)) : void 0;
 }
+var BARE_EVIDENCE_ID_RE = /^[\s•\-*[(`"']*(?:r\d{1,2}:)?(?:desc|el|page|(?:net|con|err|crumb|shot|rpl)-\d{1,9}|frm-\d{1,3}-\d{1,3})(?:[\s,;/+&\])`"•\-*]+(?:r\d{1,2}:)?(?:desc|el|page|(?:net|con|err|crumb|shot|rpl)-\d{1,9}|frm-\d{1,3}-\d{1,3}))*[\s\])`"'.,;:!?]*$/i;
 function reportAiTriage(report) {
   if (report.aiTriage) {
+    const likelyFix = report.aiTriage.likelyFix && typeof report.aiTriage.likelyFix.summary === "string" && report.aiTriage.likelyFix.summary.trim() ? {
+      summary: scrubDiagnosticText(report.aiTriage.likelyFix.summary, 600),
+      ...report.aiTriage.likelyFix.affectedArea ? { affectedArea: truncate(report.aiTriage.likelyFix.affectedArea, 200) } : {},
+      caveats: (report.aiTriage.likelyFix.caveats || []).slice(0, 5).map((c) => scrubDiagnosticText(c, 240)).filter(Boolean)
+    } : void 0;
     return {
       source: "triage",
       summary: truncate(report.aiTriage.summary || "", 1500) || void 0,
@@ -1888,8 +1894,10 @@ function reportAiTriage(report) {
       rootCauseHypotheses: (report.aiTriage.rootCauseHypotheses || []).slice(0, 5).map((h) => ({
         hypothesis: truncate(h.hypothesis || "", 500),
         confidence: h.confidence,
-        evidence: (h.evidence || []).slice(0, 5).map((e) => truncate(e, 300))
+        evidence: (h.evidence || []).filter((e) => typeof e === "string" && !BARE_EVIDENCE_ID_RE.test(e.trim())).slice(0, 5).map((e) => truncate(e, 300))
       })),
+      likelyFix,
+      visionUsed: typeof report.aiTriage.visionUsed === "boolean" ? report.aiTriage.visionUsed : void 0,
       reproductionSteps: reportAiSuggestedSteps(report)
     };
   }
@@ -1902,6 +1910,33 @@ function reportAiTriage(report) {
     };
   }
   return void 0;
+}
+function projectStorageKeySummary(raw) {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return void 0;
+  const projectKeys = (entries) => {
+    if (!Array.isArray(entries)) return [];
+    const out = [];
+    for (const item of entries) {
+      if (out.length >= 40) break;
+      if (!item || typeof item !== "object" || typeof item.key !== "string") continue;
+      const key = truncate(item.key.trim(), 80);
+      if (!key) continue;
+      const redacted = item.redacted === true || SECRET_KEY_PATTERN.test(key);
+      const length = typeof item.length === "number" && Number.isFinite(item.length) && item.length >= 0 ? Math.min(1e5, Math.floor(item.length)) : 0;
+      out.push({ key, redacted, length });
+    }
+    return out;
+  };
+  const localStorageKeys = projectKeys(raw.localStorage);
+  const sessionStorageKeys = projectKeys(raw.sessionStorage);
+  const cookieNames = Array.isArray(raw.cookieNames) ? raw.cookieNames.filter((name) => typeof name === "string" && name.trim().length > 0).slice(0, 40).map((name) => truncate(name.split("=", 1)[0].trim(), 80)).filter(Boolean) : [];
+  if (!localStorageKeys.length && !sessionStorageKeys.length && !cookieNames.length) return void 0;
+  return {
+    ...localStorageKeys.length ? { localStorageKeys } : {},
+    ...sessionStorageKeys.length ? { sessionStorageKeys } : {},
+    ...cookieNames.length ? { cookieNames } : {},
+    ...raw.truncated === true ? { truncated: true } : {}
+  };
 }
 function projectTalkThroughSummary(meta) {
   if (!meta || typeof meta !== "object") return void 0;
@@ -1980,6 +2015,7 @@ function diagnosticsFacts(report, options = {}) {
   const replaySummary = projectReplaySummary(report.replaySummary);
   const replay = projectReplayBlock(report, replaySummary);
   const webVitals = projectWebVitals(d?.webVitals);
+  const storageSummary = projectStorageKeySummary(d?.storage);
   const timeline = buildTimeline(report);
   const textEdit = projectTextEdit(report.textEdit);
   const consoleTail = options.includeConsoleTail ? (d?.console || []).filter((c) => c.level === "info" || c.level === "log").slice(-MAX_CONSOLE_TAIL).map((c) => ({ at: isoTime(c.timestamp), level: c.level, message: scrubDiagnosticText(c.message || "", 500) })) : void 0;
@@ -2018,6 +2054,7 @@ function diagnosticsFacts(report, options = {}) {
     replay,
     ...replaySummary ? { replaySummary } : {},
     ...webVitals ? { webVitals } : {},
+    ...storageSummary ? { storageSummary } : {},
     targetElement: projectTargetElement(report.selectedElement),
     environment: d?.environment ? { browser: `${d.environment.browser} ${d.environment.browserVersion}`.trim(), os: d.environment.os, viewport: d.environment.viewport, language: d.environment.language, online: d.environment.online } : void 0,
     aiTriage: reportAiTriage(report)

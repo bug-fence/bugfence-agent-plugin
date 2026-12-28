@@ -1,5 +1,6 @@
 {
   "name": "bugfence-marketplace",
+  "description": "Official BugFence marketplace for privacy-first visual bug triage, governed UAT rounds, grouped product insights, and proven fix verification.",
   "owner": {
     "name": "BugFence",
     "url": "https://bug-fence.com"
@@ -7,13 +8,18 @@
   "plugins": [
     {
       "name": "bugfence",
+      "displayName": "BugFence",
       "description": "Privacy-first visual bug triage, governed UAT rounds, grouped product insights, and proven fix verification over BugFence MCP.",
-      "version": "1.0.0",
-      "source": {
-        "type": "git",
-        "url": "https://github.com/bug-fence/bugfence-agent-plugin",
-        "branch": "main"
-      }
+      "version": "1.0.1",
+      "category": "Developer Tools",
+      "tags": [
+        "bugfence",
+        "bug-reporting",
+        "uat",
+        "mcp",
+        "privacy"
+      ],
+      "source": "./"
     }
   ]
 }

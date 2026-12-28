@@ -51,15 +51,24 @@ Every workflow inspects `User role`, `Auth mode` (`oauth`, `personal_key`, `proj
 | **`admin` / `owner`** | **Read + optional advisory/triage writes** plus direct Dashboard deep links for human-only tasks. Even for `owner`/`admin`, MCP intentionally keeps the advisory/triage safety ceiling (never mutates billing, SSO/SCIM, roles, credentials, project deletion, UAT sign-off, waivers, or publishing). |
 | **External `tester` / `client` & Demo** | External portal accounts are **blocked** from MCP OAuth and personal keys. Demo sandboxes are **strictly read-only** (`403 DEMO_RESTRICTED` on mutations). |
 
-- **Antigravity:** Install this plugin from `https://github.com/bug-fence/bugfence-agent-plugin` (or download a tailored `.zip` in **Settings → AI agents (MCP)**). In **Plugins → BugFence**, set **BugFence Server URL** (`https://api.bug-fence.com`, your Self-Hosted HTTPS URL, or `http://localhost:4000`), optionally provide a **Scoped MCP Credential** (or leave it empty after running `node <plugin>/dist/mcp-server.js login` / `bugfence mcp login`), optionally toggle **Enable Advisory Writes** (`false` by default — read-only), enable the plugin, and run `/bugfence-overview`.
-- **Claude Code:** Install via the bundled marketplace manifest (`.claude-plugin/marketplace.json`) or load this repository directly (`.claude-plugin/plugin.json`, `.mcp.json`, `.claude-plugin/hooks/hooks.json`). Either sign in via local OAuth (`bugfence mcp login`), export `BUGFENCE_SERVER_URL` and `BUGFENCE_SECRET_KEY`, or configure Remote OAuth 2.1 at your workspace's `https://.../mcp` URL.
+- **Antigravity:** Install this plugin via `agy plugin install https://github.com/bug-fence/bugfence-agent-plugin` (or download a tailored `.zip` in **Settings → AI agents (MCP)**). In **Plugins → BugFence**, set **BugFence Server URL** (`https://api.bug-fence.com`, your Self-Hosted HTTPS URL, or `http://localhost:4000`), optionally provide a **Scoped MCP Credential** (or leave it empty after running `node <plugin>/dist/mcp-server.js login` / `bugfence mcp login`), optionally toggle **Enable Advisory Writes** (`false` by default — read-only), enable the plugin, and run `/bugfence-overview`.
+- **Claude Code:** Install via the bundled marketplace manifest (`.claude-plugin/marketplace.json`) or load this repository directly (`.claude-plugin/plugin.json`, `.mcp.json`, `.claude-plugin/hooks/hooks.json`):
+  ```bash
+  claude plugin marketplace add bug-fence/bugfence-agent-plugin
+  claude plugin install bugfence@bugfence-marketplace
+  ```
+  Either sign in via local OAuth (`bugfence mcp login`), export `BUGFENCE_SERVER_URL` and `BUGFENCE_SECRET_KEY`, or configure Remote OAuth 2.1 at your workspace's `https://.../mcp` URL.
 - **Gemini CLI:** Install this repository as a Gemini CLI extension (`gemini-extension.json`, `rules/AGENTS.md`):
   ```bash
   gemini extensions install https://github.com/bug-fence/bugfence-agent-plugin
   ```
   When prompted, enter your `BUGFENCE_SERVER_URL`, optional `BUGFENCE_SECRET_KEY` (leave blank if using local OAuth `login`), and optional `BUGFENCE_MCP_ENABLE_WRITE` (`false` by default).
-- **OpenAI Codex:** Install from `.codex-plugin/plugin.json` / `.agents/plugins/marketplace.json` (or download the tailored Codex `.zip` from **Settings → AI agents (MCP)**) and either run `bugfence mcp login` or provide `BUGFENCE_SERVER_URL` and `BUGFENCE_SECRET_KEY` in your environment.
-- **Cursor & VS Code:** Register the standalone local runtime (`dist/mcp-server.js`) in your MCP client config (using local OAuth `login` or passing `BUGFENCE_SERVER_URL` and `BUGFENCE_SECRET_KEY` via environment variables), or point your MCP client at your Remote Streamable HTTP URL (`https://.../mcp`) with OAuth 2.1 + PKCE:
+- **OpenAI Codex:** Install via the bundled Codex marketplace (`.codex-plugin/plugin.json` + `.agents/plugins/marketplace.json`):
+  ```bash
+  codex plugin marketplace add bug-fence/bugfence-agent-plugin
+  ```
+  (Or download the tailored Codex `.zip` from **Settings → AI agents (MCP)**) and either run `bugfence mcp login` or provide `BUGFENCE_SERVER_URL` and `BUGFENCE_SECRET_KEY` in your environment.
+- **Cursor & VS Code / GitHub Copilot:** This repository ships `.cursor-plugin/plugin.json` for **Cursor** and `.github/plugin/marketplace.json` for **GitHub Copilot / VS Code** (`copilot plugin marketplace add bug-fence/bugfence-agent-plugin`). You can also register the standalone local runtime (`dist/mcp-server.js`) directly in your MCP client config (using local OAuth `login` or passing `BUGFENCE_SERVER_URL` and `BUGFENCE_SECRET_KEY` via environment variables), or point your MCP client at your Remote Streamable HTTP URL (`https://.../mcp`) with OAuth 2.1 + PKCE:
   ```json
   {
     "mcpServers": {

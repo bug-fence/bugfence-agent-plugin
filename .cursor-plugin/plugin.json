@@ -1,0 +1,35 @@
+{
+  "name": "bugfence",
+  "displayName": "BugFence",
+  "version": "1.0.1",
+  "description": "Privacy-first visual bug triage, governed UAT rounds, grouped product insights, and proven fix verification for AI coding agents over BugFence MCP.",
+  "publisher": "BugFence",
+  "author": {
+    "name": "BugFence",
+    "email": "support@bug-fence.com"
+  },
+  "homepage": "https://docs.bug-fence.com/agent-plugins/",
+  "repository": "https://github.com/bug-fence/bugfence-agent-plugin",
+  "license": "Apache-2.0",
+  "logo": "assets/logo.svg",
+  "category": "Developer Tools",
+  "keywords": [
+    "bugfence",
+    "bug-reporting",
+    "uat",
+    "mcp",
+    "privacy",
+    "debugging",
+    "qa"
+  ],
+  "tags": [
+    "bug-triage",
+    "uat",
+    "visual-feedback",
+    "mcp",
+    "privacy-shield"
+  ],
+  "skills": "./skills",
+  "agents": "./agents",
+  "mcpServers": "./mcp.json"
+}

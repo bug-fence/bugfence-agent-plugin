@@ -49,6 +49,8 @@ jobs:
               "examples/workflows/post-deploy-smoke.md",
               "hooks/secret-guard.mjs",
               "hooks/uat-host-guard.mjs",
+              ".cursor-plugin/plugin.json",
+              ".github/plugin/marketplace.json",
               "dist/mcp-server.js"
             ];
             for (const rel of required) {
@@ -80,18 +82,43 @@ jobs:
             }
 
             const root = JSON.parse(fs.readFileSync("plugin.json", "utf8"));
+            const claudeMkt = JSON.parse(fs.readFileSync(".claude-plugin/marketplace.json", "utf8"));
+            const codexMkt = JSON.parse(fs.readFileSync(".agents/plugins/marketplace.json", "utf8"));
+            const cursor = JSON.parse(fs.readFileSync(".cursor-plugin/plugin.json", "utf8"));
+            const copilotMkt = JSON.parse(fs.readFileSync(".github/plugin/marketplace.json", "utf8"));
+            const serverJson = JSON.parse(fs.readFileSync("server.json", "utf8"));
+
             const versions = [
               ["plugin.json", root.version],
               [".claude-plugin/plugin.json", JSON.parse(fs.readFileSync(".claude-plugin/plugin.json", "utf8")).version],
-              [".claude-plugin/marketplace.json", JSON.parse(fs.readFileSync(".claude-plugin/marketplace.json", "utf8")).plugins[0].version],
+              [".claude-plugin/marketplace.json", claudeMkt.plugins[0].version],
               [".codex-plugin/plugin.json", JSON.parse(fs.readFileSync(".codex-plugin/plugin.json", "utf8")).version],
-              [".agents/plugins/marketplace.json", JSON.parse(fs.readFileSync(".agents/plugins/marketplace.json", "utf8")).plugins[0].version],
+              [".agents/plugins/marketplace.json", codexMkt.plugins[0].version],
+              [".cursor-plugin/plugin.json", cursor.version],
+              [".github/plugin/marketplace.json metadata", copilotMkt.metadata?.version],
+              [".github/plugin/marketplace.json plugins[0]", copilotMkt.plugins[0].version],
               ["gemini-extension.json", JSON.parse(fs.readFileSync("gemini-extension.json", "utf8")).version],
-              ["server.json", JSON.parse(fs.readFileSync("server.json", "utf8")).version],
-              ["server.json packages[0]", JSON.parse(fs.readFileSync("server.json", "utf8")).packages?.[0]?.version]
+              ["server.json", serverJson.version],
+              ["server.json packages[0]", serverJson.packages?.[0]?.version]
             ];
             for (const [label, ver] of versions) {
               if (ver !== root.version) throw new Error("Version mismatch in " + label + ": " + ver + " !== " + root.version);
+            }
+
+            if (typeof serverJson.description !== "string" || serverJson.description.length === 0 || serverJson.description.length > 100) {
+              throw new Error("server.json description must be 1-100 chars (got " + String(serverJson.description || "").length + ")");
+            }
+            if (!claudeMkt.description || claudeMkt.plugins[0].source !== "./") {
+              throw new Error(".claude-plugin/marketplace.json must include description and plugins[0].source === \"./\"");
+            }
+            if (typeof codexMkt.plugins[0].source?.path !== "string" || !codexMkt.plugins[0].source.path.startsWith("./")) {
+              throw new Error(".agents/plugins/marketplace.json plugins[0].source.path must start with \"./\"");
+            }
+            if (!cursor.author?.name || "url" in (cursor.author || {})) {
+              throw new Error(".cursor-plugin/plugin.json author must include name and omit url");
+            }
+            if (typeof copilotMkt.plugins[0].source !== "string" || !copilotMkt.plugins[0].source.startsWith("./")) {
+              throw new Error(".github/plugin/marketplace.json plugins[0].source must start with \"./\"");
             }
             console.log("All", jsonFiles.length, "JSON manifests valid and aligned at v" + root.version);
           '

@@ -1,0 +1,34 @@
+{
+  "name": "bugfence-copilot-marketplace",
+  "metadata": {
+    "description": "Official BugFence marketplace for GitHub Copilot and VS Code.",
+    "version": "1.0.1"
+  },
+  "owner": {
+    "name": "BugFence",
+    "email": "support@bug-fence.com"
+  },
+  "plugins": [
+    {
+      "name": "bugfence",
+      "description": "Privacy-first visual bug triage, governed UAT rounds, grouped product insights, and proven fix verification over BugFence MCP.",
+      "version": "1.0.1",
+      "author": {
+        "name": "BugFence",
+        "url": "https://bug-fence.com"
+      },
+      "repository": "https://github.com/bug-fence/bugfence-agent-plugin",
+      "homepage": "https://docs.bug-fence.com/agent-plugins/",
+      "license": "Apache-2.0",
+      "keywords": [
+        "bugfence",
+        "bug-reporting",
+        "uat",
+        "mcp",
+        "privacy",
+        "debugging"
+      ],
+      "source": "./"
+    }
+  ]
+}

@@ -1,13 +1,16 @@
 {
   "name": "bugfence-codex-marketplace",
+  "interface": {
+    "displayName": "BugFence"
+  },
   "plugins": [
     {
       "name": "bugfence",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "description": "Privacy-first visual bug triage, governed UAT rounds, grouped product insights, and proven fix verification over BugFence MCP.",
       "source": {
         "source": "local",
-        "path": "."
+        "path": "./"
       },
       "policy": {
         "installation": "AVAILABLE",
