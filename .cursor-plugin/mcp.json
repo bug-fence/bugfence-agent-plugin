@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "bugfence": {
+      "command": "node",
+      "args": ["${CURSOR_PLUGIN_ROOT}/dist/mcp-server.js", "--no-prompts"],
+      "cwd": "${CURSOR_PLUGIN_ROOT}"
+    }
+  }
+}

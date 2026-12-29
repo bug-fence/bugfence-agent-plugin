@@ -52,7 +52,7 @@ __export(index_exports, {
 module.exports = __toCommonJS(index_exports);
 
 // packages/shared/src/mcp/version.ts
-var AGENT_PLUGIN_VERSION = "1.0.3";
+var AGENT_PLUGIN_VERSION = "1.0.4";
 
 // packages/mcp-server/src/http.ts
 var import_http = __toESM(require("http"));
@@ -9538,6 +9538,11 @@ async function runLocalOAuthLogin(options) {
     if (handled) {
       res.writeHead(200, SAFE_HTML_HEADERS);
       res.end(CALLBACK_SUCCESS_HTML);
+      return;
+    }
+    if (reqUrl.searchParams.has("iss") && reqUrl.searchParams.get("iss") !== serverKey) {
+      res.writeHead(400, SAFE_HTML_HEADERS);
+      res.end(CALLBACK_ERROR_HTML);
       return;
     }
     const state = reqUrl.searchParams.get("state") || "";

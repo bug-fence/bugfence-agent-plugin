@@ -2,7 +2,7 @@
   "$schema": "https://antigravity.google/schemas/v1/plugin.json",
   "name": "bugfence",
   "displayName": "BugFence",
-  "version": "1.0.3",
+  "version": "1.0.4",
   "description": "Privacy-first visual bug triage, governed UAT rounds, grouped product insights, and proven fix verification for AI coding agents over BugFence MCP.",
   "logo": "assets/logo.svg",
   "suggestedPrompts": [

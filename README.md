@@ -141,7 +141,7 @@ Copy `examples/agent-profile.yaml` to `.bugfence/agent-profile.yaml` (plus optio
 | `tracker`, `companions`, `monorepo` | Native-first push preference, default ticket/chat format, non-secret companion labels, monorepo service ownership | `bugfence-tracker-handoff`, `bugfence-release-diff`, `bugfence-project-setup` |
 | `customPlaybooks` (+ `.bugfence/workflows/*.md`) & `skillOverrides` | Team workflow playbooks & safe non-security tweaks (never weaken `rules/AGENTS.md` or security hooks) | All 12 skills |
 
-To allow a non-loopback staging URL in the host safety hook (only `localhost`, `127.0.0.1`, `[::1]`, `*.localhost`, `demo.bug-fence.com`, and `docs.bug-fence.com` are built-in safe), a human must list it manually under `allowedUatHosts` in `.bugfence/agent-profile.yaml` (block list or inline `[...]` array — never bare `*`, `*.com`, private/metadata IPs, or 2-label shared PaaS wildcards like `*.vercel.app`; agents are blocked from self-editing `allowedUatHosts`) or set `BUGFENCE_ALLOWED_UAT_HOSTS=https://staging.example.com`.
+To allow a non-loopback staging URL in the host safety hook (only `localhost`, `127.0.0.1`, `[::1]`, `*.localhost`, `demo.bug-fence.com`, and `docs.bug-fence.com` are built-in safe), a human must list it manually under `allowedUatHosts` in `.bugfence/agent-profile.yaml` (block list or inline `[...]` array — never bare `*`, `*.com`, private/metadata IPs, or 2-label shared PaaS wildcards like `*.vercel.app`; agents are blocked from self-editing `allowedUatHosts`) or set `BUGFENCE_ALLOWED_UAT_HOSTS=staging.example.com`.
 
 ---
 

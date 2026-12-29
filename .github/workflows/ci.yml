@@ -51,6 +51,8 @@ jobs:
               ".agents/plugins/marketplace.json",
               "mcp.json",
               ".cursor-plugin/plugin.json",
+              ".cursor-plugin/mcp.json",
+              ".cursor-plugin/rules/bugfence.mdc",
               ".github/plugin/marketplace.json",
               "gemini-extension.json",
               "server.json",
@@ -127,6 +129,14 @@ jobs:
             }
             if (!cursor.author?.name || "url" in (cursor.author || {})) {
               throw new Error(".cursor-plugin/plugin.json author must include name and omit url");
+            }
+            const cursorMcp = JSON.parse(fs.readFileSync(".cursor-plugin/mcp.json", "utf8"));
+            if (!String(cursorMcp.mcpServers?.bugfence?.args?.[0] || "").includes("${CURSOR_PLUGIN_ROOT}")) {
+              throw new Error(".cursor-plugin/mcp.json must reference ${CURSOR_PLUGIN_ROOT}");
+            }
+            const cursorRule = fs.readFileSync(".cursor-plugin/rules/bugfence.mdc", "utf8");
+            if (!/^---\r?\n[\s\S]*?\bdescription:\s*\S/.test(cursorRule)) {
+              throw new Error(".cursor-plugin/rules/bugfence.mdc must include YAML frontmatter with description");
             }
             if (typeof copilotMkt.plugins[0].source !== "string" || !copilotMkt.plugins[0].source.startsWith("./")) {
               throw new Error(".github/plugin/marketplace.json plugins[0].source must start with \"./\"");
