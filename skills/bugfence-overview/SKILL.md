@@ -57,7 +57,7 @@ nextAction:
 
 ### 1. Verify Connection, Workspace Match & Permissions
 1. Call `bugfence_status({})` and lead with a **2-Line Connection & Workspace Check**:
-   - Active project name, `User role`, `Auth mode` (`oauth`, `personal_key`, or `project_key`), `Access` (read-only vs. advisory writes enabled), `Org MCP policy` posture, `deploymentMode` (`cloud` vs. `self_hosted`), `demo` read-only status, and granted vs. ungranted toolsets.
+   - Active project name, `User role`, `Auth mode` (`oauth`, `personal_key`, or `project_key`), `Access` (read-only vs. advisory writes enabled), `Org MCP policy` posture (including visual media `allowMcpMedia`: on vs. zero-media policy), `deploymentMode` (`cloud` vs. `self_hosted`), `demo` read-only status, and granted vs. ungranted toolsets.
    - Compare against `.bugfence/agent-profile.yaml` (`project.expectedProjectName`, `project.repo`) if present; note cleanly if no `.bugfence/` profile exists yet.
 2. Read `overview.sections`, `overview.incidentWindow`, `defaultEnvironment`, and `feedbackFocus.releaseBlockers` from `.bugfence/agent-profile.yaml` (never reading `.env`).
 
